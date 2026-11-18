@@ -39,7 +39,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **UI Library**: React 19.2.6, Framer Motion 12.40.0, GSAP 3.15.0, Lucide React icons
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss`)
 - **Database**: MongoDB with Mongoose 9.6.2 (Atlas Search aggregation enabled)
-- **Storage**: AWS S3 / Cloudflare R2 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`)
+- **Storage**: Cloudinary CDN (`cloudinary` v2)
 - **Validation**: Zod 4.4.3
 - **Authentication**: JWT (`jose` 6.2.3, `jsonwebtoken` 9.0.3), bcryptjs 3.0.3, HTTP-only secure cookies
 - **Emails & Sync**: Resend 6.12.4 for customer inquiry emails; Apify Client 2.25.0 for Google Reviews cron

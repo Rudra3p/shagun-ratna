@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { ApifyClient } from "apify-client";
 import Review from "@/models/reviews";
-import { s3Client } from "@/lib/r2";
+import { uploadBuffer } from "@/lib/cloudinaryService";
 
 const DAILY_REVIEW_LIMIT = 15;
 const DEFAULT_APIFY_ACTOR = "compass/google-maps-reviews-scraper";
@@ -114,13 +113,8 @@ function normalizeReview(review: OutscraperReview, placeId: string) {
 async function uploadAuthorImage(imageUrl: string, sourceReviewId: string): Promise<string> {
   if (!imageUrl) return "";
 
-  const publicDomain = process.env.R2_PUBLIC_DOMAIN;
-  if (!publicDomain || !process.env.R2_BUCKET_NAME) {
-    return imageUrl;
-  }
-
-  // Already uploaded to R2
-  if (imageUrl.startsWith(publicDomain)) {
+  // Already uploaded to Cloudinary
+  if (imageUrl.includes("res.cloudinary.com")) {
     return imageUrl;
   }
 
@@ -134,18 +128,11 @@ async function uploadAuthorImage(imageUrl: string, sourceReviewId: string): Prom
     const contentType = response.headers.get("content-type")?.split(";")[0] || "image/jpeg";
     if (!contentType.startsWith("image/")) return imageUrl;
 
-    const ext = contentType.split("/")[1] || "jpg";
-    const key = `reviews/google/${sourceReviewId}.${ext}`;
-    await s3Client.send(new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME,
-      Key: key,
-      Body: Buffer.from(await response.arrayBuffer()),
-      ContentType: contentType,
-    }));
-
-    return `${publicDomain.replace(/\/$/, "")}/${key}`;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const secureUrl = await uploadBuffer(buffer, "shagun_ratna/reviews", sourceReviewId);
+    return secureUrl;
   } catch (err) {
-    console.warn(`[Review Sync] Could not mirror avatar to R2 for ${sourceReviewId}, retaining original URL:`, err);
+    console.warn(`[Review Sync] Could not mirror avatar to Cloudinary for ${sourceReviewId}, retaining original URL:`, err);
     return imageUrl;
   }
 }

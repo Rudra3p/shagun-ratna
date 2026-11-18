@@ -1,9 +1,11 @@
 import Product from "@/models/product";
 import SearchIndex from "@/models/searchIndex";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import dbConnect from '@/db/db';
 import { readRates } from "@/controllers/metalRateController";
 import { applyPricing, applyPricingToList, computeFormulaPrice } from "@/lib/pricing";
+import cloudinary from "@/lib/cloudinary";
 
 // 💡 CLOUDFLARE CACHE PURGE UTILITY
 async function purgeCDNCache(urlToDelete: string): Promise<void> {
@@ -80,6 +82,14 @@ export const addProduct = async (req: Request): Promise<NextResponse> => {
       productRefId: savedProduct._id
     });
     await searchEntry.save();
+
+    // Invalidate Vercel Edge CDN cache so the new product appears immediately
+    try {
+      revalidatePath('/collection');
+      revalidatePath('/');
+    } catch {
+      // safe fallback if outside request context
+    }
 
     return NextResponse.json({ 
       success: true, 
@@ -277,6 +287,15 @@ export const updateProduct = async (req: Request): Promise<NextResponse> => {
       }
     );
     
+    // Invalidate Vercel Edge CDN cache so updated product & images refresh immediately
+    try {
+      revalidatePath('/collection');
+      revalidatePath('/');
+      revalidatePath(`/collection/${id}`);
+    } catch {
+      // safe fallback if outside request context
+    }
+
     return NextResponse.json({ message: "Updated", product: updatedProduct }, { status: 200 });
   } catch (error) {
     return NextResponse.json({ error: "Update failed" }, { status: 500 });
@@ -299,14 +318,26 @@ export const deleteProduct = async (req: Request): Promise<NextResponse> => {
 
     await SearchIndex.deleteOne({ productRefId: id });
 
-    // Execute instant Cloudflare CDN Cache purging for text payloads and R2 image assets
-    const encodedSearch = encodeURIComponent(deletedProduct.productName);
-    const cdnSearchUrl = `https://shagunratna.com/api/products?search=${encodedSearch}&page=1&limit=10`;
-    
-    await purgeCDNCache(cdnSearchUrl); 
+    // Automatically remove image from Cloudinary storage to keep account clean
+    if (deletedProduct.imageUrl && deletedProduct.imageUrl.includes("res.cloudinary.com")) {
+      try {
+        const match = deletedProduct.imageUrl.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.]+)?$/);
+        if (match && match[1]) {
+          await cloudinary.uploader.destroy(match[1]);
+          console.log(`Destroyed Cloudinary image asset: ${match[1]}`);
+        }
+      } catch (destroyErr) {
+        console.warn("Could not delete image from Cloudinary:", destroyErr);
+      }
+    }
 
-    if (deletedProduct.imageUrl) {
-      await purgeCDNCache(deletedProduct.imageUrl); 
+    // Invalidate Vercel Edge CDN cache so deleted product & images disappear immediately
+    try {
+      revalidatePath('/collection');
+      revalidatePath('/');
+      revalidatePath(`/collection/${id}`);
+    } catch {
+      // safe fallback if outside request context
     }
 
     return NextResponse.json({ message: "Deleted" }, { status: 200 });

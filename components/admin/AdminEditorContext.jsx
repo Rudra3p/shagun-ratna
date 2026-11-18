@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import adminApi from '@/lib/adminApi';
+import { uploadMedia } from '@/lib/uploadMedia';
 import { useSetSiteText } from '@/components/SiteTextsProvider';
 
 const AdminEditorContext = createContext({
@@ -114,24 +115,12 @@ export function AdminEditorProvider({ children, page = 'Home' }) {
 
     setBusyKey(slotKey);
     try {
-      const { data } = await adminApi.post('/site-images', {
-        action: 'get-upload-url',
-        key: slotKey,
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size,
-      });
-
-      await fetch(data.signedUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type },
-      });
+      const publicUrl = await uploadMedia(file, 'shagun_ratna/site', '/site-images');
 
       const mediaType = isVideo ? 'video' : 'image';
       await adminApi.post('/site-images', {
         key: slotKey,
-        imageUrl: data.publicUrl,
+        imageUrl: publicUrl,
         mediaType,
       });
 

@@ -61,11 +61,11 @@ async function main() {
     let allObjects: any[] = [];
 
     while (isTruncated) {
-      const command = new ListObjectsV2Command({
+      const command: any = new ListObjectsV2Command({
         Bucket: process.env.R2_BUCKET_NAME,
         ContinuationToken: continuationToken,
       });
-      const response = await s3Client.send(command);
+      const response: any = await s3Client.send(command);
       const contents = response.Contents || [];
       allObjects.push(...contents);
 

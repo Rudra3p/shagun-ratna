@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Star, Upload, ChevronDown, Trash2, CheckCircle2, AlertCircle, Loader2, Camera, ExternalLink, RefreshCw } from 'lucide-react';
 import adminApi from '@/lib/adminApi';
+import { uploadMedia } from '@/lib/uploadMedia';
 import ReviewerAvatar from '@/components/reviews/ReviewerAvatar';
 import { GOOGLE_REVIEW_URL } from '@/lib/googleReview';
 
@@ -67,22 +68,9 @@ export default function ReviewsView() {
     });
   };
 
-  // The reviewer's photo goes into R2 like any other site image. Hot-linking Google's
-  // own photo URL would look fine today and 404 in six months.
+  // The reviewer's photo is stored securely in Cloudinary
   const uploadPhoto = async (file) => {
-    const { data } = await adminApi.post('/reviews', {
-      action: 'get-upload-url',
-      fileName: file.name,
-      fileType: file.type,
-    });
-
-    await fetch(data.signedUrl, {
-      method: 'PUT',
-      body: file,
-      headers: { 'Content-Type': file.type },
-    });
-
-    return data.publicUrl;
+    return await uploadMedia(file, 'shagun_ratna/reviews', '/reviews');
   };
 
   // Photo set or replaced on a review that already exists — saved immediately.

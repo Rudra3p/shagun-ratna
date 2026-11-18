@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import adminApi from '@/lib/adminApi';
+import { uploadMedia } from '@/lib/uploadMedia';
 import Badge from '@/components/Badge';
 import { formatCategory, MATERIAL_CATEGORIES } from '@/lib/formatCategory';
 import { computeFormulaPrice, purityFactor, rateFieldFor } from '@/lib/pricing';
@@ -309,19 +310,7 @@ export default function Products() {
       let imageUrl = formData.imageUrl || null;
 
       if (imageFile) {
-        const { data } = await adminApi.post('/products', {
-          action: 'get-upload-url',
-          fileName: imageFile.name,
-          fileType: imageFile.type
-        });
-
-        await fetch(data.signedUrl, {
-          method: 'PUT',
-          body: imageFile,
-          headers: { 'Content-Type': imageFile.type }
-        });
-
-        imageUrl = data.publicUrl;
+        imageUrl = await uploadMedia(imageFile, 'shagun_ratna/products', '/products');
       }
 
       const payload = {

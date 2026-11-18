@@ -8,7 +8,7 @@ import {
   deleteProduct,
   syncFeaturedProducts
 } from "@/controllers/productController";
-import { generateUploadUrl } from "@/lib/r2Service";
+import { generateUploadSignature } from "@/lib/cloudinaryService";
 
 const ensureDB = async () => await dbConnect();
 
@@ -35,17 +35,11 @@ export async function POST(req: Request) {
   // Read and parse the request stream once here at the entrypoint
   const body = await req.json();
 
-  // Handle R2 Upload URL Requests
+  // Handle Signed Cloudinary Upload Signature Requests
   if (body.action === 'get-upload-url') {
-    const { fileName, fileType } = body;
-    const uniqueKey = `products/${Date.now()}-${fileName.replace(/\s+/g, '-')}`;
-    const signedUrl = await generateUploadUrl(uniqueKey, fileType);
-    
-    // Construct the public storage endpoint string to complement the upload link
-    const r2PublicDomain = process.env.R2_PUBLIC_DOMAIN; // e.g., https://assets.yourdomain.com
-    const publicUrl = `${r2PublicDomain}/${uniqueKey}`;
-
-    return NextResponse.json({ signedUrl, uniqueKey, publicUrl });
+    const folder = body.folder || 'shagun_ratna/products';
+    const signatureData = generateUploadSignature(folder);
+    return NextResponse.json(signatureData);
   }
 
   // Ensure database initialization for downstream operations

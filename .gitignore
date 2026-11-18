@@ -39,7 +39,7 @@ seed.ts
 scripts/images_inventory.json
 
 # Local media backup / downloads
-collected_images/
+collected_images
 
 # vercel
 .vercel

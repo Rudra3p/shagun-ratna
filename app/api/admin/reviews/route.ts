@@ -7,7 +7,7 @@ import {
   deleteReview,
   syncFeaturedReviews,
 } from "@/controllers/reviewsController";
-import { generateUploadUrl } from "@/lib/r2Service";
+import { generateUploadSignature } from "@/lib/cloudinaryService";
 import { syncGoogleReviews } from "@/lib/googleReviewsSync";
 
 const ensureDB = async () => await dbConnect();
@@ -27,15 +27,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
 
   if (body.action === "get-upload-url") {
-    const fileName = String(body.fileName || "photo").replace(/\s+/g, "-");
-    const uniqueKey = `reviews/${Date.now()}-${fileName}`;
-    const signedUrl = await generateUploadUrl(uniqueKey, body.fileType);
-
-    return NextResponse.json({
-      signedUrl,
-      uniqueKey,
-      publicUrl: `${process.env.R2_PUBLIC_DOMAIN}/${uniqueKey}`,
-    });
+    const folder = body.folder || "shagun_ratna/reviews";
+    const signatureData = generateUploadSignature(folder);
+    return NextResponse.json(signatureData);
   }
 
   if (body.action === "sync-google-reviews") {

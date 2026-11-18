@@ -1,14 +1,14 @@
 /** @type {import('next').NextConfig} */
 
-// 🧠 Extract just the clean domain string from your full environment URL link
+// Extract clean domain string if present, with fallback
 const getR2Hostname = () => {
   const envUrl = process.env.R2_PUBLIC_DOMAIN;
-  if (!envUrl) return 'pub-3e6442832e1e4d26bb905e2268326caa.r2.dev'; // Local fallback
+  if (!envUrl) return 'pub-3e6442832e1e4d26bb905e2268326caa.r2.dev';
   
   return envUrl
     .replace('https://', '')
     .replace('http://', '')
-    .split('/')[0]; // Removes any accidental trailing slashes
+    .split('/')[0];
 };
 
 const nextConfig = {
@@ -19,7 +19,10 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        // 🚀 Pulls the dynamically cleaned hostname straight from your Render env!
+        hostname: 'res.cloudinary.com',
+      },
+      {
+        protocol: 'https',
         hostname: getR2Hostname(), 
       },
     ],
