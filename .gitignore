@@ -36,6 +36,10 @@ yarn-error.log*
 
 # database seeds & local utility scripts
 seed.ts
+scripts/images_inventory.json
+
+# Local media backup / downloads
+collected_images/
 
 # vercel
 .vercel
