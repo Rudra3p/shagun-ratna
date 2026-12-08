@@ -90,26 +90,6 @@ export default async function ReviewsPage() {
       />
 
       <div className="max-w-6xl mx-auto relative z-10">
-        
-        {/* Editorial Heading Header */}
-        <header className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 mb-3">
-            <span className="w-6 h-[1px] bg-[#C5A059]" />
-            <span className="font-sans text-[10px] uppercase tracking-[0.35em] text-[#C5A059] font-bold">
-              Atelier Testimonials & Reflections
-            </span>
-            <span className="w-6 h-[1px] bg-[#C5A059]" />
-          </div>
-
-          <h1 className="font-brand text-4xl sm:text-5xl md:text-6xl text-[#1a1a1a] font-normal tracking-[0.06em] uppercase leading-tight">
-            Words of Our <span className="text-[#90060C] italic">Cherished Patrons</span>
-          </h1>
-
-          <p className="mt-4 font-sans text-xs sm:text-sm text-[#1a1a1a]/70 leading-relaxed tracking-wide max-w-2xl mx-auto">
-            Every bespoke jewel, certified Vedic gemstone, and heirloom bridal creation carries a timeless personal journey.
-            Read genuine reflections from patrons who have visited our Ahmedabad showrooms.
-          </p>
-        </header>
 
         {/* Unified Luxury Google Trust Bar */}
         <div className="max-w-3xl mx-auto mb-14">

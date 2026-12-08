@@ -10,7 +10,6 @@ import {
   ArrowRight,
   Sparkles
 } from 'lucide-react';
-import PageDivider from '@/components/PageDivider';
 
 const WhatsAppIcon = ({ size = 18, ...props }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" {...props}>
@@ -52,31 +51,13 @@ export default function Contact() {
       <div className="absolute inset-0 bg-[radial-gradient(#C5A059_1px,transparent_1px)] [background-size:40px_40px] opacity-[0.08] pointer-events-none" />
 
       <div className="max-w-6xl mx-auto relative z-10">
-        
-        {/* Editorial Heading */}
-        <motion.div 
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="text-center max-w-3xl mx-auto mb-4"
-        >
-          <span className="font-sans text-[10px] uppercase tracking-[0.35em] text-[#C5A059] font-bold block mb-3">
-            Atelier Directory & Salons • Ahmedabad
-          </span>
-          <h1 className="font-brand text-4xl sm:text-5xl md:text-6xl text-[#90060C] font-light tracking-[0.08em] uppercase leading-tight">
-            Connect With Us
-          </h1>
-          <p className="mt-4 font-sans text-xs sm:text-sm text-[#1a1a1a]/70 leading-relaxed tracking-wide max-w-xl mx-auto">
-            Direct access to our master jewellers and certified gemstone advisors for bespoke creations, Vedic astrology consultations, or private showroom visits.
-          </p>
-        </motion.div>
 
         {/* Selected Product Ribbon if navigated from a piece */}
         {inquiredProduct && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="my-6 p-4 rounded-xl bg-[#FAF7F2] border border-[#C5A059]/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
+            className="mb-8 p-4 rounded-xl bg-[#FAF7F2] border border-[#C5A059]/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
           >
             <div className="flex items-center gap-2.5">
               <Sparkles size={16} className="text-[#C5A059] shrink-0" />
@@ -97,10 +78,8 @@ export default function Contact() {
           </motion.div>
         )}
 
-        <PageDivider className="py-4 md:py-6" />
-
         {/* Editorial 2-Column Ledger */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start mt-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           
           {/* Left Column: Direct Atelier Concierge */}
           <div className="lg:col-span-6 space-y-10">

@@ -9,7 +9,10 @@ import ProductCardSkeleton from '@/components/skeletons/ProductCardSkeleton';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useSurvey } from '@/components/SurveyProvider';
 import { weaveRecommended } from '@/lib/weaveRecommended';
-import { Loader2, Search, SearchX, X, SlidersHorizontal, Diamond, Gem, Sparkles } from 'lucide-react';
+import {
+  Loader2, Search, SearchX, X, SlidersHorizontal, Diamond, Gem, Sparkles,
+  Crown, Award, Sparkle, CircleDot, Hexagon, Sun, Check, RotateCcw
+} from 'lucide-react';
 
 // Shared crossfade so skeleton -> content/error/empty swaps never hard-cut
 const fadeProps = {
@@ -52,6 +55,73 @@ function BullionBarIcon({ className = "w-5 h-5", ...props }) {
       </g>
     </svg>
   );
+}
+
+function RingIcon({ className = "w-3.5 h-3.5", ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <circle cx="12" cy="14" r="6" />
+      <path d="M9.5 6.5 L12 3.5 L14.5 6.5 L12 8.5 Z" />
+    </svg>
+  );
+}
+
+function NecklaceIcon({ className = "w-3.5 h-3.5", ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <path d="M5 5 C5 12, 8.5 15.5, 12 15.5 C15.5 15.5, 19 12, 19 5" />
+      <path d="M12 15.5 L10 18.5 L12 21 L14 18.5 Z" />
+    </svg>
+  );
+}
+
+function EarringIcon({ className = "w-3.5 h-3.5", ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <circle cx="12" cy="6" r="2" />
+      <path d="M12 8 L12 11" />
+      <path d="M12 11 L8.5 16.5 L12 21 L15.5 16.5 Z" />
+    </svg>
+  );
+}
+
+function BangleIcon({ className = "w-3.5 h-3.5", ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <ellipse cx="12" cy="12" rx="8" ry="6.5" />
+      <ellipse cx="12" cy="12" rx="5.5" ry="4" />
+    </svg>
+  );
+}
+
+function PendantIcon({ className = "w-3.5 h-3.5", ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <circle cx="12" cy="5.5" r="2" />
+      <path d="M12 7.5 L12 9.5" />
+      <path d="M12 9.5 L7.5 14.5 L12 20.5 L16.5 14.5 Z" />
+    </svg>
+  );
+}
+
+function getFilterOptionIcon(cat) {
+  const normalized = cat.toLowerCase();
+  if (normalized.includes("ring")) return RingIcon;
+  if (normalized.includes("necklace")) return NecklaceIcon;
+  if (normalized.includes("earring")) return EarringIcon;
+  if (normalized.includes("bangle") || normalized.includes("bracelet")) return BangleIcon;
+  if (normalized.includes("pendant")) return PendantIcon;
+  if (normalized === "gold" || normalized === "silver") return BullionBarIcon;
+  if (normalized === "diamond") return Gem;
+  if (normalized === "gemstone") return Diamond;
+  if (normalized === "pearl") return CircleDot;
+  if (normalized.includes("sapphire") || normalized === "ruby" || normalized === "emerald") return Gem;
+  if (normalized === "red coral") return Hexagon;
+  if (normalized === "bridal") return Crown;
+  if (normalized === "heirloom") return Award;
+  if (normalized === "traditional") return Sun;
+  if (normalized === "contemporary") return Sparkle;
+  return Sparkles;
 }
 
 const CATEGORY_THEMES = {
@@ -556,28 +626,29 @@ function Collection() {
                         <span className={`flex h-10 w-10 items-center justify-center rounded-full ${theme.bgColor} ${theme.iconColor} ring-1 ${theme.ringColor} shadow-xs shrink-0`}>
                           <Icon className="w-5 h-5" />
                         </span>
-                        <div>
-                          <h4 className="font-serif text-base font-semibold text-[#1a1a1a]">{group.name}</h4>
-                          <p className="text-[10px] uppercase tracking-[0.14em] text-[#A8A196]">
-                            Choose a style
-                          </p>
-                        </div>
+                        <h4 className="font-serif text-base font-semibold text-[#1a1a1a]">{group.name}</h4>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {group.options.map((cat) => {
                           const active = selectedCategories.includes(cat);
+                          const OptionIcon = getFilterOptionIcon(cat);
                           return (
                             <button
                               key={cat}
                               onClick={() => handleCategoryToggle(cat)}
                               aria-pressed={active}
-                              className={`px-3.5 py-2 border text-[11px] tracking-wide font-medium transition-all duration-300 rounded-full cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 border text-[11px] tracking-wide font-medium transition-all duration-300 rounded-full cursor-pointer ${
                                 active
                                   ? "bg-[#90060C] text-white border-[#90060C] shadow-sm shadow-[#90060C]/20"
                                   : "bg-white border-[#EBE3D5] hover:border-[#90060C] text-[#2D2926] hover:bg-[#FDFBF7]"
                               }`}
                             >
-                              {cat === group.name ? `All ${group.name.toLowerCase()}` : cat}
+                              <OptionIcon
+                                className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                                  active ? "text-white" : theme.iconColor
+                                }`}
+                              />
+                              <span>{cat === group.name ? `All ${group.name.toLowerCase()}` : cat}</span>
                             </button>
                           );
                         })}
@@ -592,15 +663,17 @@ function Collection() {
               <button
                 onClick={handleClearFilters}
                 disabled={selectedCategories.length === 0}
-                className="flex-1 px-5 py-3 border border-[#EBE3D5] text-[#2D2926] rounded-full text-xs font-semibold uppercase tracking-wider hover:bg-[#EBE3D5]/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-5 py-3 border border-[#EBE3D5] text-[#2D2926] rounded-full text-xs font-semibold uppercase tracking-wider hover:bg-[#EBE3D5]/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
-                Clear All
+                <RotateCcw size={13} />
+                <span>Clear All</span>
               </button>
               <button
                 onClick={() => setIsFilterOpen(false)}
-                className="flex-1 px-5 py-3 bg-[#90060C] hover:bg-[#730509] text-white rounded-full text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-5 py-3 bg-[#90060C] hover:bg-[#730509] text-white rounded-full text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
               >
-                Done
+                <Check size={14} />
+                <span>Done</span>
               </button>
             </div>
           </div>
