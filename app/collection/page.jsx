@@ -635,17 +635,18 @@ function Collection() {
                           return (
                             <button
                               key={cat}
+                              type="button"
                               onClick={() => handleCategoryToggle(cat)}
                               aria-pressed={active}
-                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 border text-[11px] tracking-wide font-medium transition-all duration-300 rounded-full cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 cursor-pointer select-none ${
                                 active
-                                  ? "bg-[#90060C] text-white border-[#90060C] shadow-sm shadow-[#90060C]/20"
-                                  : "bg-white border-[#EBE3D5] hover:border-[#90060C] text-[#2D2926] hover:bg-[#FDFBF7]"
+                                  ? "bg-[#90060C] text-white shadow-sm shadow-[#90060C]/25"
+                                  : "bg-transparent text-[#2D2926] hover:bg-[#F5EFE6] active:scale-95"
                               }`}
                             >
                               <OptionIcon
                                 className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                                  active ? "text-white" : theme.iconColor
+                                  active ? "text-white" : "text-[#90060C]"
                                 }`}
                               />
                               <span>{cat === group.name ? `All ${group.name.toLowerCase()}` : cat}</span>
