@@ -22,7 +22,7 @@ function AdminHomeGridShortcut() {
     <button
       type="button"
       onClick={openGridPicker}
-      className="fixed top-6 right-32 z-40 h-10 px-3.5 inline-flex items-center gap-2 rounded-md bg-[#90060c] text-[#faf3e5] border border-[#C5A059] shadow-lg hover:bg-[#730509] transition-all text-xs font-sans font-semibold tracking-wider uppercase cursor-pointer"
+      className="fixed top-3 right-32 lg:top-6 lg:right-32 z-40 h-10 px-3.5 inline-flex items-center gap-2 rounded-md bg-[#90060c] text-[#faf3e5] border border-[#C5A059] shadow-lg hover:bg-[#730509] transition-all text-xs font-sans font-semibold tracking-wider uppercase cursor-pointer"
       title="Select the 6 featured products for the homepage grid"
     >
       <LayoutGrid size={15} className="text-[#C5A059]" />

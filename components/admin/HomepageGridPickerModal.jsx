@@ -106,32 +106,51 @@ export function HomepageGridPickerModal({ isOpen, onClose, onSaved }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="relative w-full max-w-4xl max-h-[88vh] bg-[#FDFBF7] border border-[#C5A059]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-10"
+          className="relative w-full max-w-4xl max-h-[90dvh] bg-[#FDFBF7] border border-[#C5A059]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-10"
         >
           {/* Header */}
-          <div className="px-6 py-5 border-b border-[#C5A059]/20 flex items-center justify-between bg-white shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#90060c]/10 text-[#90060c] border border-[#C5A059]/30 flex items-center justify-center">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#C5A059]/20 flex flex-wrap items-center justify-between gap-3 bg-white shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#90060c]/10 text-[#90060c] border border-[#C5A059]/30 flex items-center justify-center shrink-0">
                 <Sparkles size={16} />
               </div>
-              <div>
-                <h3 className="font-serif text-xl md:text-2xl text-[#1a1a1a]">
-                  Manage Selected Masterpieces (6 Slots)
+              <div className="min-w-0">
+                <h3 className="font-serif text-lg sm:text-xl md:text-2xl text-[#1a1a1a] truncate">
+                  Homepage 6-Grid Products
                 </h3>
-                <p className="text-xs text-gray-500 font-sans mt-0.5">
-                  Pick the exact jewelry pieces showcased on the homepage. Unpicked slots automatically show newest pieces.
+                <p className="hidden sm:block text-xs text-gray-500 font-sans mt-0.5">
+                  Pick up to 6 pieces showcased on the homepage. Unpicked slots fill with newest pieces.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className={`px-3 py-1 rounded-full text-xs font-sans font-bold border ${
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+              <span className={`px-2.5 sm:px-3 py-1 rounded-full text-xs font-sans font-bold border ${
                 selectedIds.size === MAX_SLOTS
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                   : 'bg-[#90060c]/5 text-[#90060c] border-[#C5A059]/40'
               }`}>
-                {selectedIds.size} of {MAX_SLOTS} selected
+                {selectedIds.size} / {MAX_SLOTS}
               </span>
+
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 bg-[#90060c] hover:bg-[#730509] text-white text-xs font-sans font-semibold tracking-wider uppercase rounded-full shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 size={12} className="animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} />
+                    <span>Save</span>
+                  </>
+                )}
+              </button>
 
               <button
                 type="button"
@@ -182,7 +201,7 @@ export function HomepageGridPickerModal({ isOpen, onClose, onSaved }) {
           )}
 
           {/* Product Grid Area */}
-          <div className="p-6 overflow-y-auto flex-1 min-h-[300px]">
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
                 <Loader2 size={24} className="animate-spin text-[#90060c]" />
@@ -246,12 +265,12 @@ export function HomepageGridPickerModal({ isOpen, onClose, onSaved }) {
           </div>
 
           {/* Footer Actions */}
-          <div className="px-6 py-4 bg-white border-t border-[#C5A059]/20 flex items-center justify-between shrink-0">
-            <span className="text-xs text-gray-500 font-sans">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-[#C5A059]/20 flex items-center justify-between gap-3 shrink-0">
+            <span className="hidden sm:inline text-xs text-gray-500 font-sans">
               Click any card to select or deselect. Maximum {MAX_SLOTS} featured pieces.
             </span>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-end gap-3 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
@@ -272,7 +291,7 @@ export function HomepageGridPickerModal({ isOpen, onClose, onSaved }) {
                     <span>Saving...</span>
                   </>
                 ) : (
-                  <span>Save Masterpieces ({selectedIds.size}/{MAX_SLOTS})</span>
+                  <span>Save Homepage Grid ({selectedIds.size}/{MAX_SLOTS})</span>
                 )}
               </button>
             </div>
