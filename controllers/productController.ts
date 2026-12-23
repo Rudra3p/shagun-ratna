@@ -359,6 +359,12 @@ export const syncFeaturedProducts = async (req: Request): Promise<NextResponse> 
       await Product.updateMany({ _id: { $in: featuredIds } }, { $set: { featured: true } });
     }
 
+    try {
+      revalidatePath('/');
+    } catch {
+      // safe fallback if outside request context
+    }
+
     return NextResponse.json(
       { success: true, message: "Homepage product grid updated", count: featuredIds.length },
       { status: 200 }

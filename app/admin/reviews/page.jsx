@@ -117,8 +117,9 @@ export default function ReviewsView() {
       await fetchReviews();
       showToast('success', `Synced ${data.fetched || 0} Google reviews (${data.inserted || 0} new, ${data.updated || 0} updated).`);
     } catch (err) {
-      console.error("Failed to sync Google reviews:", err);
-      showToast('error', 'Google reviews sync failed. Please try again.');
+      const serverMsg = err?.response?.data?.error;
+      console.error("Failed to sync Google reviews:", serverMsg || err);
+      showToast('error', serverMsg || 'Google reviews sync failed. Please try again.');
     } finally {
       setSyncing(false);
     }

@@ -16,7 +16,7 @@ export default function ProductGrid() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const { isAdmin, editMode } = useAdminEditor();
+  const { isAdmin, editMode, showToast } = useAdminEditor();
 
   const fetchHomepageProducts = async () => {
     try {
@@ -34,7 +34,7 @@ export default function ProductGrid() {
     fetchHomepageProducts();
   }, []);
 
-  if (!loading && products.length === 0) return null;
+  if (!loading && products.length === 0 && !(isAdmin && editMode)) return null;
 
   return (
     <section className="py-20 md:py-32 px-6 md:px-12 bg-[#FDFBF7] relative">
@@ -217,7 +217,10 @@ export default function ProductGrid() {
       <HomepageGridPickerModal
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
-        onSaved={fetchHomepageProducts}
+        onSaved={async () => {
+          await fetchHomepageProducts();
+          showToast?.('success', 'Homepage masterpieces grid updated.');
+        }}
       />
     </section>
   );

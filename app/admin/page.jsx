@@ -8,8 +8,7 @@ import {
   Clock,
   Eye,
   Settings,
-  Star,
-  Inbox
+  Star
 } from "lucide-react";
 import {
   BarChart,
@@ -116,7 +115,7 @@ export default function DashboardView() {
       <MetalRateStatus />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1 */}
         <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-50 flex flex-col justify-between h-[180px]">
           <div className="flex justify-between items-start">
@@ -162,32 +161,8 @@ export default function DashboardView() {
           </div>
         </div>
 
-        {/* "Total Users" card removed — the site no longer has registered accounts;
-            visitors answer a survey that stays in their own browser. */}
-        {/* Card 3: Pending Inquiries */}
-        <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-50 flex flex-col justify-between h-[180px]">
-          <div className="flex justify-between items-start">
-            <h3 className="text-[13px] font-bold text-gray-500 tracking-widest leading-relaxed font-sans uppercase">
-              PENDING<br />INQUIRIES
-            </h3>
-            <div className="w-10 h-10 rounded-[14px] bg-[#ffecec] flex items-center justify-center text-[#721c24]">
-              <Inbox size={20} strokeWidth={2} />
-            </div>
-          </div>
-          <div>
-            <p className="text-[32px] font-sans font-bold text-gray-900 leading-none">
-              {data?.pendingInquiries || "0"}
-            </p>
-            <div className="flex items-center gap-1.5 mt-3">
-              <span className="text-[12px] font-bold text-[#d32f2f]">
-                Awaiting reply
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Visitors this month — completes the row as
-            catalogue / reputation / demand / reach. */}
+        {/* Card 3: Visitors this month — completes the row as
+            catalogue / reputation / reach. */}
         <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-50 flex flex-col justify-between h-[180px]">
           <div className="flex justify-between items-start">
             <h3 className="text-[13px] font-bold text-gray-500 tracking-widest leading-relaxed font-sans uppercase">

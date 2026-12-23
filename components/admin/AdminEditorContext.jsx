@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import adminApi from '@/lib/adminApi';
-import { uploadMedia } from '@/lib/uploadMedia';
+import { uploadMedia as uploadFileToCloudinary } from '@/lib/uploadMedia';
 import { useSetSiteText } from '@/components/SiteTextsProvider';
 
 const AdminEditorContext = createContext({
@@ -115,7 +115,7 @@ export function AdminEditorProvider({ children, page = 'Home' }) {
 
     setBusyKey(slotKey);
     try {
-      const publicUrl = await uploadMedia(file, 'shagun_ratna/site', '/site-images');
+      const publicUrl = await uploadFileToCloudinary(file, 'shagun_ratna/site', '/site-images');
 
       const mediaType = isVideo ? 'video' : 'image';
       await adminApi.post('/site-images', {

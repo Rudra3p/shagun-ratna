@@ -10,6 +10,9 @@ import {
 import { generateUploadSignature } from "@/lib/cloudinaryService";
 import { syncGoogleReviews } from "@/lib/googleReviewsSync";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 const ensureDB = async () => await dbConnect();
 
 export async function GET(req: Request) {
@@ -22,30 +25,30 @@ export async function GET(req: Request) {
 //   'sync-google-reviews' -> trigger live scrape and synchronization of Google reviews
 //   (no action)           -> save a review typed into the admin panel
 export async function POST(req: Request) {
-  await ensureDB();
+  try {
+    await ensureDB();
 
-  const body = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
 
-  if (body.action === "get-upload-url") {
-    const folder = body.folder || "shagun_ratna/reviews";
-    const signatureData = generateUploadSignature(folder);
-    return NextResponse.json(signatureData);
-  }
+    if (body.action === "get-upload-url") {
+      const folder = body.folder || "shagun_ratna/reviews";
+      const signatureData = generateUploadSignature(folder);
+      return NextResponse.json(signatureData);
+    }
 
-  if (body.action === "sync-google-reviews") {
-    try {
+    if (body.action === "sync-google-reviews") {
       const result = await syncGoogleReviews();
       return NextResponse.json({ success: true, ...result });
-    } catch (error: any) {
-      console.error("Live Google reviews sync failed:", error);
-      return NextResponse.json(
-        { success: false, error: error?.message || "Failed to sync Google reviews" },
-        { status: 500 }
-      );
     }
-  }
 
-  return await addReview(body);
+    return await addReview(body);
+  } catch (error: any) {
+    console.error("Admin reviews POST failed:", error);
+    return NextResponse.json(
+      { success: false, error: error?.message || "Failed to process review request" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PUT(req: Request) {

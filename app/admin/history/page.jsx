@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Eye, Inbox, MessageSquare, Package } from 'lucide-react';
+import { Eye, MessageSquare, Package } from 'lucide-react';
 import adminApi from '@/lib/adminApi';
 
 const parseDateKey = (key) => {
@@ -34,7 +34,6 @@ const formatWeekRange = (startKey, endKey, index) => {
 // this week" and wanting to read them is the obvious next click.
 const METRICS = [
   { key: 'visitors', label: 'Visitors', icon: Eye, href: '/admin' },
-  { key: 'inquiries', label: 'Inquiries', icon: Inbox, href: '/admin/inquiries' },
   { key: 'reviews', label: 'Reviews', icon: MessageSquare, href: '/admin/reviews' },
   { key: 'products', label: 'Products Added', icon: Package, href: '/admin/product' },
 ];
@@ -69,7 +68,7 @@ export default function HistoryPage() {
         <div>
           <h1 className="text-xl font-bold text-primary">Activity History</h1>
           <p className="text-sm text-on-surface-variant mt-1">
-            Visitors, inquiries, reviews, and products added over time.
+            Visitors, reviews, and products added over time.
           </p>
         </div>
 
@@ -128,7 +127,7 @@ export default function HistoryPage() {
                 <div className="flex-1 h-px bg-outline-variant/30" />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {METRICS.map(({ key, label, icon: Icon, href }) => (
                   <Link
                     key={key}

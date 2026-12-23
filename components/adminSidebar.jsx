@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import adminApi from '@/lib/adminApi';
 import {
   LayoutDashboard, UserCircle, Package, History, MessageSquare, LogOut,
-  Menu, Workflow, X, Inbox, Image as ImageIcon, LayoutGrid, TrendingUp,
+  Menu, Workflow, X, TrendingUp,
   ChevronDown, Gem, Palette, Users2, Settings, Home, Info
 } from 'lucide-react';
 
@@ -30,7 +30,6 @@ const NAV_GROUPS = [
     items: [
       { label: 'Home Page', href: '/admin/home-page', icon: Home },
       { label: 'About Page', href: '/admin/about-page', icon: Info },
-      { label: 'Homepage Grid', href: '/admin/homepage-grid', icon: LayoutGrid },
     ],
   },
   {
@@ -38,7 +37,6 @@ const NAV_GROUPS = [
     label: 'Customers',
     icon: Users2,
     items: [
-      { label: 'Inquiries', href: '/admin/inquiries', icon: Inbox },
       { label: 'Reviews', href: '/admin/reviews', icon: MessageSquare },
       { label: 'History', href: '/admin/history', icon: History },
     ],

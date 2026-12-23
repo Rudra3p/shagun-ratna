@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { ApifyClient } from "apify-client";
 import Review from "@/models/reviews";
 import { uploadBuffer } from "@/lib/cloudinaryService";
 
@@ -163,28 +162,72 @@ async function removeExistingExactDuplicates(): Promise<number> {
 }
 
 export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
-  const apiKey = process.env.APIFY_API_KEY;
+  const apiKey = process.env.APIFY_API_KEY?.trim();
   const placeId = process.env.GOOGLE_REVIEW_PLACE_ID?.trim() || DEFAULT_PLACE_ID;
 
   if (!apiKey) {
-    throw new Error("APIFY_API_KEY must be configured");
+    throw new Error("APIFY_API_KEY must be configured in environment variables");
   }
 
-  const client = new ApifyClient({ token: apiKey });
-  const actorId = process.env.APIFY_GOOGLE_REVIEWS_ACTOR || DEFAULT_APIFY_ACTOR;
+  const actorId = (process.env.APIFY_GOOGLE_REVIEWS_ACTOR || DEFAULT_APIFY_ACTOR).trim();
+  const actorSlug = actorId.replace(/\//g, "~");
   const placeUrl = process.env.GOOGLE_REVIEW_PLACE_URL ||
     `https://www.google.com/maps/search/?api=1&query=Shagunratna%20Gems%20%26%20Jewellers&query_place_id=${encodeURIComponent(placeId)}`;
   const comparisonKey = placeId || GOOGLE_REVIEW_LOCATION;
 
-  const run = await client.actor(actorId).call({
-    startUrls: [{ url: placeUrl }],
-    maxReviews: limit,
-    reviewsSort: "newest",
-    reviewsOrigin: "google",
-  });
+  const runResponse = await fetch(
+    `https://api.apify.com/v2/acts/${encodeURIComponent(actorSlug)}/runs?token=${encodeURIComponent(apiKey)}&waitForFinish=45`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        startUrls: [{ url: placeUrl }],
+        maxReviews: limit,
+        reviewsSort: "newest",
+        reviewsOrigin: "google",
+      }),
+      cache: "no-store",
+    }
+  );
 
-  const dataset = await client.dataset(run.defaultDatasetId).listItems();
-  const rawReviews = collectReviews(dataset.items);
+  if (!runResponse.ok) {
+    const errPayload = await runResponse.json().catch(() => null);
+    const errDetail = errPayload?.error?.message || runResponse.statusText;
+    throw new Error(`Apify start run failed (${runResponse.status}): ${errDetail}`);
+  }
+
+  const runJson = await runResponse.json();
+  let runData = runJson?.data;
+  if (!runData?.id || !runData?.defaultDatasetId) {
+    throw new Error("Apify did not return a valid run ID or dataset ID");
+  }
+
+  if (runData.status === "READY" || runData.status === "RUNNING") {
+    const pollResponse = await fetch(
+      `https://api.apify.com/v2/actor-runs/${encodeURIComponent(runData.id)}?token=${encodeURIComponent(apiKey)}&waitForFinish=15`,
+      { cache: "no-store" }
+    );
+    if (pollResponse.ok) {
+      const pollJson = await pollResponse.json();
+      if (pollJson?.data) runData = pollJson.data;
+    }
+  }
+
+  if (runData.status !== "SUCCEEDED") {
+    throw new Error(`Apify scrape did not finish in time (status: ${runData.status})`);
+  }
+
+  const datasetResponse = await fetch(
+    `https://api.apify.com/v2/datasets/${encodeURIComponent(runData.defaultDatasetId)}/items?token=${encodeURIComponent(apiKey)}&format=json`,
+    { cache: "no-store" }
+  );
+
+  if (!datasetResponse.ok) {
+    throw new Error(`Failed to fetch Apify dataset items (${datasetResponse.status})`);
+  }
+
+  const datasetItems = await datasetResponse.json();
+  const rawReviews = collectReviews(datasetItems);
   const reviews = rawReviews
     .map((review) => normalizeReview(review, comparisonKey))
     .filter((review): review is NonNullable<typeof review> => review !== null)
@@ -195,56 +238,75 @@ export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
   let updated = 0;
 
   for (const review of reviews) {
-    const uploadedImage = review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : "";
-    const reviewData = { ...review, authorImage: uploadedImage };
+    try {
+      // 1. Check if a review with this exact sourceReviewId exists
+      const existingById = await Review.findOne({ sourceReviewId: review.sourceReviewId });
+      if (existingById) {
+        const existingAvatar = existingById.authorImage || "";
+        const authorImage = existingAvatar.includes("res.cloudinary.com")
+          ? existingAvatar
+          : (review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : existingAvatar);
 
-    // 1. Check if a review with this exact sourceReviewId exists
-    const existingById = await Review.findOne({ sourceReviewId: review.sourceReviewId });
-    if (existingById) {
-      await Review.updateOne(
-        { _id: existingById._id },
-        {
-          $set: {
-            rating: reviewData.rating,
-            reviewDate: reviewData.reviewDate || existingById.reviewDate,
-            reviewUrl: reviewData.reviewUrl || existingById.reviewUrl,
-            authorImage: reviewData.authorImage || existingById.authorImage,
-            text: reviewData.text,
-            approved: true,
-          },
-        }
-      );
-      updated++;
-      continue;
+        await Review.updateOne(
+          { _id: existingById._id },
+          {
+            $set: {
+              rating: review.rating,
+              reviewDate: review.reviewDate || existingById.reviewDate,
+              reviewUrl: review.reviewUrl || existingById.reviewUrl,
+              authorImage,
+              text: review.text,
+              approved: true,
+            },
+          }
+        );
+        updated++;
+        continue;
+      }
+
+      // 2. Check if an existing review matches the reviewer's name
+      const namePattern = new RegExp(`^${escapeRegex(review.name)}$`, "i");
+      const existingByName = await Review.findOne({ name: namePattern });
+
+      if (existingByName) {
+        const existingAvatar = existingByName.authorImage || "";
+        const authorImage = existingAvatar.includes("res.cloudinary.com")
+          ? existingAvatar
+          : (review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : existingAvatar);
+
+        // Connect existing review to this sourceReviewId and update its metadata
+        await Review.updateOne(
+          { _id: existingByName._id },
+          {
+            $set: {
+              sourceReviewId: review.sourceReviewId,
+              rating: review.rating,
+              reviewDate: review.reviewDate || existingByName.reviewDate,
+              reviewUrl: review.reviewUrl || existingByName.reviewUrl,
+              authorImage,
+              text: review.text,
+              approved: true,
+            },
+          }
+        );
+        updated++;
+        continue;
+      }
+
+      // 3. Brand new review: upload avatar once and insert
+      const uploadedImage = review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : "";
+      const safeName = review.name.length >= 2 ? review.name : `${review.name} Patron`;
+      const safeText = review.text.length >= 5 ? review.text : `Rated ${review.rating} stars on Google Reviews`;
+      await Review.create({
+        ...review,
+        name: safeName,
+        text: safeText,
+        authorImage: uploadedImage,
+      });
+      inserted++;
+    } catch (itemErr) {
+      console.warn(`[Review Sync] Skipped review ${review.sourceReviewId}:`, itemErr);
     }
-
-    // 2. Check if an existing review matches the reviewer's name
-    const namePattern = new RegExp(`^${escapeRegex(review.name)}$`, "i");
-    const existingByName = await Review.findOne({ name: namePattern });
-
-    if (existingByName) {
-      // Connect existing review to this sourceReviewId and update its metadata
-      await Review.updateOne(
-        { _id: existingByName._id },
-        {
-          $set: {
-            sourceReviewId: reviewData.sourceReviewId,
-            rating: reviewData.rating,
-            reviewDate: reviewData.reviewDate || existingByName.reviewDate,
-            reviewUrl: reviewData.reviewUrl || existingByName.reviewUrl,
-            authorImage: reviewData.authorImage || existingByName.authorImage,
-            text: reviewData.text,
-            approved: true,
-          },
-        }
-      );
-      updated++;
-      continue;
-    }
-
-    // 3. Brand new review: insert
-    await Review.create(reviewData);
-    inserted++;
   }
 
   // Deduplicate any remaining duplicate names

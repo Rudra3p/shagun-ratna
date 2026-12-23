@@ -3,6 +3,7 @@ import dbConnect from "@/db/db";
 import { syncGoogleReviews } from "@/lib/googleReviewsSync";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function isAuthorized(request: Request) {
   const secret = process.env.CRON_SECRET;

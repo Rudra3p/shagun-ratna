@@ -13,7 +13,8 @@ const getR2Hostname = () => {
 
 const nextConfig = {
   output: 'standalone',
-  poweredByHeader: false, 
+  poweredByHeader: false,
+  serverExternalPackages: ['cloudinary'],
   
   images: {
     remotePatterns: [
