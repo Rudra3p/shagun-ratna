@@ -15,8 +15,16 @@ import { HomepageGridPickerModal } from '@/components/admin/HomepageGridPickerMo
 export default function ProductGrid() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const { isAdmin, editMode, showToast } = useAdminEditor();
+  const {
+    isAdmin,
+    editMode,
+    showToast,
+    gridPickerOpen,
+    openGridPicker,
+    closeGridPicker,
+    gridVersion,
+    bumpGridVersion,
+  } = useAdminEditor();
 
   const fetchHomepageProducts = async () => {
     try {
@@ -32,7 +40,7 @@ export default function ProductGrid() {
 
   useEffect(() => {
     fetchHomepageProducts();
-  }, []);
+  }, [gridVersion]);
 
   if (!loading && products.length === 0 && !(isAdmin && editMode)) return null;
 
@@ -87,7 +95,7 @@ export default function ProductGrid() {
               </span>
               <button
                 type="button"
-                onClick={() => setIsPickerOpen(true)}
+                onClick={openGridPicker}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1 text-[11px] font-sans font-bold uppercase tracking-wider text-white bg-[#90060c] hover:bg-[#730509] rounded-full shadow transition-all cursor-pointer hover:scale-105 active:scale-95"
               >
                 <Edit3 size={11} />
@@ -167,7 +175,7 @@ export default function ProductGrid() {
                 >
                   {isAdmin && editMode ? (
                     <div
-                      onClick={() => setIsPickerOpen(true)}
+                      onClick={openGridPicker}
                       className="cursor-pointer"
                       title={`Click to change Slot ${index + 1} piece`}
                     >
@@ -214,14 +222,16 @@ export default function ProductGrid() {
       </div>
 
       {/* Product Selection Modal */}
-      <HomepageGridPickerModal
-        isOpen={isPickerOpen}
-        onClose={() => setIsPickerOpen(false)}
-        onSaved={async () => {
-          await fetchHomepageProducts();
-          showToast?.('success', 'Homepage masterpieces grid updated.');
-        }}
-      />
+      {isAdmin && (
+        <HomepageGridPickerModal
+          isOpen={gridPickerOpen}
+          onClose={closeGridPicker}
+          onSaved={async () => {
+            bumpGridVersion();
+            showToast?.('success', 'Homepage masterpieces grid updated.');
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -12,6 +12,11 @@ const AdminEditorContext = createContext({
   setEditMode: () => {},
   openTextEdit: () => {},
   openMediaEdit: () => {},
+  gridPickerOpen: false,
+  openGridPicker: () => {},
+  closeGridPicker: () => {},
+  gridVersion: 0,
+  bumpGridVersion: () => {},
   drawerOpen: false,
   setDrawerOpen: () => {},
   busyKey: null,
@@ -22,9 +27,15 @@ export function AdminEditorProvider({ children, page = 'Home' }) {
   const [editMode, setEditMode] = useState(true);
   const [textModal, setTextModal] = useState(null); // { open, key, label, currentText, defaultText, type, section }
   const [mediaModal, setMediaModal] = useState(null); // { open, slotKey, label, currentMedia, defaultSrc }
+  const [gridPickerOpen, setGridPickerOpen] = useState(false);
+  const [gridVersion, setGridVersion] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [busyKey, setBusyKey] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const openGridPicker = () => setGridPickerOpen(true);
+  const closeGridPicker = () => setGridPickerOpen(false);
+  const bumpGridVersion = () => setGridVersion((v) => v + 1);
 
   const setTextOverride = useSetSiteText();
 
@@ -172,6 +183,11 @@ export function AdminEditorProvider({ children, page = 'Home' }) {
         mediaModal,
         uploadMedia,
         resetMedia,
+        gridPickerOpen,
+        openGridPicker,
+        closeGridPicker,
+        gridVersion,
+        bumpGridVersion,
         drawerOpen,
         setDrawerOpen,
         busyKey,
