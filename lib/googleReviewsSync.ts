@@ -3,8 +3,6 @@ import Review from "@/models/reviews";
 import { uploadBuffer } from "@/lib/cloudinaryService";
 
 const DAILY_REVIEW_LIMIT = 15;
-const DEFAULT_APIFY_ACTOR = "compass/google-maps-reviews-scraper";
-const DEFAULT_PLACE_ID = "ChIJCXuSoJGbXjkRpYb16Lvjb4o";
 const GOOGLE_REVIEW_LOCATION = "Shagunratna Gems & Jewellers, Shivranjani Cross Road, Satellite, Ahmedabad, Gujarat 380015, India";
 
 type OutscraperReview = Record<string, unknown>;
@@ -163,16 +161,21 @@ async function removeExistingExactDuplicates(): Promise<number> {
 
 export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
   const apiKey = process.env.APIFY_API_KEY?.trim();
-  const placeId = process.env.GOOGLE_REVIEW_PLACE_ID?.trim() || DEFAULT_PLACE_ID;
+  const placeId = process.env.GOOGLE_REVIEW_PLACE_ID?.trim() || "";
+  const actorId = process.env.APIFY_GOOGLE_REVIEWS_ACTOR?.trim();
+  const placeUrl = process.env.GOOGLE_REVIEW_PLACE_URL?.trim();
 
   if (!apiKey) {
     throw new Error("APIFY_API_KEY must be configured in environment variables");
   }
+  if (!actorId) {
+    throw new Error("APIFY_GOOGLE_REVIEWS_ACTOR must be configured in environment variables");
+  }
+  if (!placeUrl) {
+    throw new Error("GOOGLE_REVIEW_PLACE_URL must be configured in environment variables");
+  }
 
-  const actorId = (process.env.APIFY_GOOGLE_REVIEWS_ACTOR || DEFAULT_APIFY_ACTOR).trim();
   const actorSlug = actorId.replace(/\//g, "~");
-  const placeUrl = process.env.GOOGLE_REVIEW_PLACE_URL ||
-    `https://www.google.com/maps/search/?api=1&query=Shagunratna%20Gems%20%26%20Jewellers&query_place_id=${encodeURIComponent(placeId)}`;
   const comparisonKey = placeId || GOOGLE_REVIEW_LOCATION;
 
   const runResponse = await fetch(

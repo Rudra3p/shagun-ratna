@@ -156,15 +156,17 @@ export default function RootLayout({ children }) {
         </LayoutWrapper>
 
         {/* 2. Added your Microsoft Clarity Tracking Code safely */}
-        <Script id="microsoft-clarity-inline" strategy="afterInteractive">
-          {`
-            (function(c,l,a,r,i,t,y){
-                c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-                t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-                y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-            })(window, document, "clarity", "script", "ye66e2vbj4");
-          `}
-        </Script>
+        {process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ? (
+          <Script id="microsoft-clarity-inline" strategy="afterInteractive">
+            {`
+              (function(c,l,a,r,i,t,y){
+                  c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+                  t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+                  y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+              })(window, document, "clarity", "script", ${JSON.stringify(process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID)});
+            `}
+          </Script>
+        ) : null}
       </body>
     </html>
   );

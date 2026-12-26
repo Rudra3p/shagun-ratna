@@ -1,16 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { X, Sparkles, Gem, MapPin, Info, ArrowLeft } from 'lucide-react';
+import { X, Gem, MapPin, Globe, Info, ArrowLeft } from 'lucide-react';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { readGemstone, ageFromBirthDate } from '@/lib/jyotish';
 import { HOURS_12, MINUTES, to24Hour, from24Hour } from '@/lib/clock12';
 import {
   INDIA_UTC_OFFSET_MINUTES,
   UTC_OFFSET_OPTIONS,
-  searchIndianCities,
 } from '@/lib/birthPlaces';
 
 export const SURVEY_STORAGE_KEY = 'shagun_ratna_survey';
@@ -46,9 +45,8 @@ const emptyForm = {
   birthHour: '',
   birthMinute: '',
   birthMeridiem: '',
-  placeQuery: '',
   bornOutsideIndia: false,
-  utcOffsetMinutes: INDIA_UTC_OFFSET_MINUTES,
+  utcOffsetMinutes: 240, // Default abroad selection (UAE/Gulf) when toggled outside India
 };
 
 // Shared so the three parts of the clock line up as one control.
@@ -71,28 +69,17 @@ export function SurveyProvider({ children }) {
   const [errors, setErrors] = useState({});
   const pathname = usePathname();
 
-  // Birth place is a combobox: pick a listed city to also capture its
-  // coordinates, or just type a town that isn't listed.
-  const [selectedPlace, setSelectedPlace] = useState(null);
-  const [placeOpen, setPlaceOpen] = useState(false);
-  const [placeHighlight, setPlaceHighlight] = useState(-1);
-  const placeFieldRef = useRef(null);
-
   const openDialog = useCallback((auto) => {
+    const savedOffset = survey?.utcOffsetMinutes;
+    const isOutside = savedOffset !== undefined && savedOffset !== INDIA_UTC_OFFSET_MINUTES;
     setForm({
       name: survey?.name || '',
       birthDate: survey?.birthDate || '',
       gender: survey?.gender || '',
       ...from24Hour(survey?.birthTime),
-      placeQuery: survey?.birthPlace?.city || '',
-      bornOutsideIndia: survey
-        ? survey.utcOffsetMinutes !== undefined && survey.utcOffsetMinutes !== INDIA_UTC_OFFSET_MINUTES
-        : false,
-      utcOffsetMinutes: survey?.utcOffsetMinutes ?? INDIA_UTC_OFFSET_MINUTES,
+      bornOutsideIndia: isOutside,
+      utcOffsetMinutes: isOutside ? savedOffset : 240,
     });
-    setSelectedPlace(survey?.birthPlace?.lat != null ? survey.birthPlace : null);
-    setPlaceOpen(false);
-    setPlaceHighlight(-1);
     setErrors({});
     setAutoOpened(auto);
     setStep(1);
@@ -135,46 +122,7 @@ export function SurveyProvider({ children }) {
     };
   }, [isOpen]);
 
-  // Clicking away from the city field should put the suggestions away too.
-  useEffect(() => {
-    if (!placeOpen) return;
-    const onPointerDown = (e) => {
-      if (!placeFieldRef.current?.contains(e.target)) setPlaceOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [placeOpen]);
-
-  const placeSuggestions = useMemo(
-    () => (form.bornOutsideIndia ? [] : searchIndianCities(form.placeQuery)),
-    [form.placeQuery, form.bornOutsideIndia],
-  );
-
   const updateForm = (patch) => setForm((prev) => ({ ...prev, ...patch }));
-
-  const choosePlace = (place) => {
-    setSelectedPlace(place);
-    updateForm({ placeQuery: place.city });
-    setPlaceOpen(false);
-    setPlaceHighlight(-1);
-  };
-
-  const handlePlaceKeyDown = (e) => {
-    if (!placeOpen || placeSuggestions.length === 0) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setPlaceHighlight((i) => (i + 1) % placeSuggestions.length);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setPlaceHighlight((i) => (i <= 0 ? placeSuggestions.length - 1 : i - 1));
-    } else if (e.key === 'Enter' && placeHighlight >= 0) {
-      // Otherwise Enter would submit the form behind the open suggestion list.
-      e.preventDefault();
-      choosePlace(placeSuggestions[placeHighlight]);
-    } else if (e.key === 'Escape') {
-      setPlaceOpen(false);
-    }
-  };
 
     const handleNextStep = (e) => {
     if (e) e.preventDefault();
@@ -229,20 +177,12 @@ export function SurveyProvider({ children }) {
       utcOffsetMinutes,
     });
 
-    const typedPlace = form.placeQuery.trim();
-    const birthPlace = selectedPlace && selectedPlace.city === typedPlace
-      ? selectedPlace
-      // A town that isn't in the list is still worth keeping — it just arrives
-      // without coordinates, which the reading doesn't need anyway.
-      : (typedPlace ? { city: typedPlace, state: '', lat: null, lon: null } : null);
-
     setSurvey({
       name: form.name.trim(),
       age,
       gender: form.gender,
       birthDate: form.birthDate,
       birthTime,
-      birthPlace,
       utcOffsetMinutes,
       // Flattened rather than nested so anything reading the stored survey gets
       // what it needs without pulling in the calculation module.
@@ -442,78 +382,47 @@ export function SurveyProvider({ children }) {
                       )}
                     </div>
 
-                    <div ref={placeFieldRef}>
-                      <label htmlFor="survey-place" className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#1a1a1a]/70 mb-2">
-                        Place of Birth <span className="font-normal normal-case tracking-normal text-[#A8A196]">— optional</span>
-                      </label>
-                      <div className="relative">
-                        <MapPin size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A8A196] pointer-events-none" />
-                        <input
-                          id="survey-place"
-                          type="text"
-                          role="combobox"
-                          aria-expanded={placeOpen && placeSuggestions.length > 0}
-                          aria-controls="survey-place-list"
-                          aria-autocomplete="list"
-                          autoComplete="off"
-                          placeholder={form.bornOutsideIndia ? 'e.g. Dubai' : 'e.g. Jaipur'}
-                          value={form.placeQuery}
-                          onChange={(e) => {
-                            updateForm({ placeQuery: e.target.value });
-                            setSelectedPlace(null);
-                            setPlaceOpen(true);
-                            setPlaceHighlight(-1);
-                          }}
-                          onFocus={() => setPlaceOpen(true)}
-                          onKeyDown={handlePlaceKeyDown}
-                          className="w-full bg-white border border-[#C5A059]/40 rounded-xl pl-11 pr-4 py-3 text-sm text-[#1a1a1a] placeholder-[#A8A196] focus:outline-none focus:border-[#90060c] focus-visible:ring-2 focus-visible:ring-[#90060c]/30 transition-colors font-sans"
-                        />
-                        {placeOpen && placeSuggestions.length > 0 && (
-                          <ul
-                            id="survey-place-list"
-                            role="listbox"
-                            className="absolute z-20 left-0 right-0 mt-1 bg-white border border-[#C5A059]/40 rounded-xl shadow-lg overflow-hidden"
-                          >
-                            {placeSuggestions.map((place, index) => (
-                              <li key={`${place.city}-${place.state}`} role="option" aria-selected={index === placeHighlight}>
-                                <button
-                                  type="button"
-                                  onMouseEnter={() => setPlaceHighlight(index)}
-                                  onClick={() => choosePlace(place)}
-                                  className={`w-full text-left px-4 py-2.5 font-sans text-sm transition-colors ${
-                                    index === placeHighlight ? 'bg-[#EBE3D5]/60 text-[#90060c]' : 'text-[#1a1a1a]'
-                                  }`}
-                                >
-                                  {place.city}
-                                  <span className="text-[#A8A196] text-xs"> · {place.state}</span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                    <div>
+                      <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#1a1a1a]/70 mb-2">
+                        Place of Birth
+                      </span>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => updateForm({ bornOutsideIndia: false })}
+                          aria-pressed={!form.bornOutsideIndia}
+                          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border font-sans text-xs font-semibold transition-all duration-300 cursor-pointer ${
+                            !form.bornOutsideIndia
+                              ? 'bg-[#90060c] border-[#90060c] text-white shadow-sm'
+                              : 'bg-white border-[#C5A059]/40 text-[#1a1a1a] hover:border-[#90060c]'
+                          }`}
+                        >
+                          <MapPin size={14} />
+                          <span>Inside India</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateForm({ bornOutsideIndia: true })}
+                          aria-pressed={form.bornOutsideIndia}
+                          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border font-sans text-xs font-semibold transition-all duration-300 cursor-pointer ${
+                            form.bornOutsideIndia
+                              ? 'bg-[#90060c] border-[#90060c] text-white shadow-sm'
+                              : 'bg-white border-[#C5A059]/40 text-[#1a1a1a] hover:border-[#90060c]'
+                          }`}
+                        >
+                          <Globe size={14} />
+                          <span>Outside India</span>
+                        </button>
                       </div>
 
-                      <label className="mt-2.5 flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={form.bornOutsideIndia}
-                          onChange={(e) => {
-                            updateForm({
-                              bornOutsideIndia: e.target.checked,
-                              utcOffsetMinutes: INDIA_UTC_OFFSET_MINUTES,
-                            });
-                            setSelectedPlace(null);
-                            setPlaceOpen(false);
-                          }}
-                          className="w-3.5 h-3.5 accent-[#90060c]"
-                        />
-                        <span className="font-sans text-[11px] text-[#1a1a1a]/55">I was born outside India</span>
-                      </label>
-
-                      {form.bornOutsideIndia && (
-                        <div className="mt-2.5">
-                          <label htmlFor="survey-offset" className="block font-sans text-[11px] text-[#1a1a1a]/55 mb-1.5">
-                            What did the local clock read against UTC?
+                      {!form.bornOutsideIndia ? (
+                        <p className="mt-2 font-sans text-[11px] text-[#1a1a1a]/55">
+                          Calculated using Indian Standard Time (IST • UTC+5:30).
+                        </p>
+                      ) : (
+                        <div className="mt-3">
+                          <label htmlFor="survey-offset" className="block font-sans text-[11px] text-[#1a1a1a]/65 mb-1.5">
+                            Birth Timezone (against UTC)
                           </label>
                           <select
                             id="survey-offset"

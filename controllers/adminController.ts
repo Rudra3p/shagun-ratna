@@ -18,9 +18,9 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // The fix is to verify shagunratna.com in Resend (Domains -> Add Domain, then the
 // DNS records it gives you), and set MAIL_FROM=no-reply@shagunratna.com. After that
 // codes reach any address.
-const MAIL_FROM = process.env.MAIL_FROM || "onboarding@resend.dev";
+const MAIL_FROM = process.env.MAIL_FROM;
 const MAIL_FROM_NAME = process.env.MAIL_FROM_NAME;
-const MAIL_SENDER = MAIL_FROM_NAME ? `${MAIL_FROM_NAME} <${MAIL_FROM}>` : MAIL_FROM;
+const MAIL_SENDER = MAIL_FROM && MAIL_FROM_NAME ? `${MAIL_FROM_NAME} <${MAIL_FROM}>` : (MAIL_FROM || "");
 
 // Fallback to 2 minutes (120000ms) if ENV is missing
 const OTP_COOLDOWN = Number(process.env.OTP_COOLDOWN_MS) || 120000;
