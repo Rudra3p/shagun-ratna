@@ -51,6 +51,9 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  // Protects everything except static assets and Next.js internals
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // Protects everything except static assets, public media files, and Next.js internals
+  // so Cloudflare can edge-cache /public assets without proxy.ts injecting Set-Cookie.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|.*\\.(?:webp|png|jpg|jpeg|gif|svg|ico|woff|woff2|css|js|map|txt|xml)$).*)',
+  ],
 };
