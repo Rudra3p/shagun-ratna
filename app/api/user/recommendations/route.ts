@@ -1,5 +1,6 @@
 import { getRecommendations } from "@/controllers/recommendationController";
+import { withPublicCache } from "@/lib/cacheHeaders";
 
 export async function GET(req: Request) {
-  return await getRecommendations(req);
+  return withPublicCache(await getRecommendations(req));
 }

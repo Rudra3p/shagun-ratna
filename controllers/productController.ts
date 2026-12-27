@@ -83,7 +83,7 @@ export const addProduct = async (req: Request): Promise<NextResponse> => {
     });
     await searchEntry.save();
 
-    // Invalidate Vercel Edge CDN cache so the new product appears immediately
+    // Invalidate Next.js route cache so the new product appears immediately
     try {
       revalidatePath('/collection');
       revalidatePath('/');
@@ -189,10 +189,14 @@ export const searchProducts = async (req: Request): Promise<NextResponse> => {
     // Capture the clean gateway response
     const gatewayResponse = await getProducts(indexResults, Math.ceil(total / limit), page, total);
 
-    // Apply Cloudflare CDN caching instruction headers onto your text payload response
+    // Apply CDN caching instruction headers onto text payload response
     gatewayResponse.headers.set(
-      "Cache-Control", 
-      "public, s-maxage=3600, stale-while-revalidate=60"
+      "Cache-Control",
+      "public, max-age=0, s-maxage=300, stale-while-revalidate=3600"
+    );
+    gatewayResponse.headers.set(
+      "CDN-Cache-Control",
+      "public, max-age=0, s-maxage=300, stale-while-revalidate=3600"
     );
 
     return gatewayResponse;
@@ -287,7 +291,7 @@ export const updateProduct = async (req: Request): Promise<NextResponse> => {
       }
     );
     
-    // Invalidate Vercel Edge CDN cache so updated product & images refresh immediately
+    // Invalidate Next.js route cache so updated product & images refresh immediately
     try {
       revalidatePath('/collection');
       revalidatePath('/');
@@ -331,7 +335,7 @@ export const deleteProduct = async (req: Request): Promise<NextResponse> => {
       }
     }
 
-    // Invalidate Vercel Edge CDN cache so deleted product & images disappear immediately
+    // Invalidate Next.js route cache so deleted product & images disappear immediately
     try {
       revalidatePath('/collection');
       revalidatePath('/');

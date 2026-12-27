@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readRates } from "@/controllers/metalRateController";
+import { withPublicCache } from "@/lib/cacheHeaders";
 
 export const runtime = "nodejs";
 
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<NextResponse> {
   try {
     const rates = await readRates();
-    return NextResponse.json({ success: true, rates }, { status: 200 });
+    return withPublicCache(NextResponse.json({ success: true, rates }, { status: 200 }));
   } catch (error: any) {
     console.error("Public metal rates fetch error:", error);
     return NextResponse.json(
