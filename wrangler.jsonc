@@ -22,16 +22,8 @@
     {
       "binding": "DB",
       "database_name": "shagun-ratna-db",
-      // Replace with your real Cloudflare D1 database_id before deploying
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "32e6bd7b-ff58-4826-8a46-3924d048f7b8",
       "migrations_dir": "drizzle/migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      // R2 bucket for OpenNext ISR / incremental cache
-      "binding": "NEXT_INC_CACHE_R2_BUCKET",
-      "bucket_name": "shagun-ratna-opennext-cache"
     }
   ]
 }
