@@ -1,53 +1,44 @@
-import mongoose from 'mongoose';
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import * as schema from "./schema";
 
-const MONGODB_URI = process.env.MONGODB_URI;
+export type AppDatabase = DrizzleD1Database<typeof schema>;
 
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable');
-}
-
-interface MongooseCache {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
-
-declare global {
-  // eslint-disable-next-line no-var
-  var mongoose: MongooseCache | undefined;
-}
-
-// 1. Force initialize the global object if it doesn't exist
-if (!global.mongoose) {
-  global.mongoose = { conn: null, promise: null };
-}
-
-// 2. Use a direct reference to the global cache object
-const cached = global.mongoose;
-
-async function dbConnect(): Promise<typeof mongoose> {
-  // 3. Use the '!' operator to tell TS: "Trust me, this is defined"
-  if (cached.conn) return cached.conn;
-
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-    };
-
-    // MONGODB_URI is validated above; use non-null assertion to satisfy TS
-    cached.promise = mongoose.connect(MONGODB_URI!, opts).then((mongooseInstance) => {
-      console.log("✅ MongoDB Connected (TypeScript)");
-      return mongooseInstance;
-    });
+/**
+ * Returns a Drizzle ORM client bound to Cloudflare D1 (`env.DB`).
+ * Uses `getCloudflareContext({ async: true })` so it works seamlessly in:
+ * - Cloudflare Workers production runtime
+ * - Local `next dev` (via `initOpenNextCloudflareForDev()`)
+ * - Static generation / revalidation contexts
+ */
+export async function getDb(): Promise<AppDatabase> {
+  const { env } = await getCloudflareContext({ async: true });
+  if (!env?.DB) {
+    throw new Error(
+      "Cloudflare D1 binding `DB` is missing. Check wrangler.jsonc and initOpenNextCloudflareForDev()."
+    );
   }
-
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null; 
-    throw e;
-  }
-
-  return cached.conn;
+  return drizzle(env.DB, { schema });
 }
 
-export default dbConnect;
+/**
+ * Compatibility wrapper matching the legacy `await dbConnect()` call pattern.
+ */
+export default async function dbConnect(): Promise<AppDatabase> {
+  return getDb();
+}
+
+/**
+ * Generates a unique string primary key compatible with Workers Web Crypto.
+ */
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+/**
+ * Attaches `_id` alongside `id` so existing frontend components and API
+ * contracts expecting MongoDB-style `_id` fields require zero changes.
+ */
+export function withId<T extends { id: string }>(row: T): T & { _id: string } {
+  return { ...row, _id: row.id };
+}

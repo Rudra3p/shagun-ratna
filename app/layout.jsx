@@ -2,7 +2,6 @@ import "./globals.css";
 import "react-loading-skeleton/dist/skeleton.css";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { Cormorant_Garamond } from 'next/font/google';
-import os from 'os';
 import Script from 'next/script'; // 1. Imported Next.js Script component
 
 const cormorant = Cormorant_Garamond({ 
@@ -61,15 +60,6 @@ export const metadata = {
   // 4. Mobile App Identity — favicon/apple-touch-icon come from app/icon.png and
   // app/apple-icon.png (cropped straight from the real logo's "S") via Next's
   // file-convention metadata, not this key.
-};
-
-// 2. Define the monitoring function
-export const logMemoryStatus = () => {
-  const total = Math.round(os.totalmem() / 1024 / 1024);
-  const used = Math.round(process.memoryUsage().rss / 1024 / 1024);
-  const percentage = Math.round((used / total) * 100);
-  
-  console.log(`[RAM STATUS]: ${used}MB used / ${total}MB total (${percentage}%)`);
 };
 
 // Ties the domain to the brand and its common misspellings/variants, so queries like
@@ -134,8 +124,6 @@ const businessJsonLd = {
 };
 
 export default function RootLayout({ children }) {
-  logMemoryStatus();
-
   return (
     <html lang="en" className={`${cormorant.variable}`}>
       <body className="bg-[#FDFBF7] font-sans">

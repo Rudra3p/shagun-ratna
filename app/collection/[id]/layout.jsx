@@ -1,12 +1,18 @@
 import { cache } from "react";
-import dbConnect from "@/db/db";
-import Product from "@/models/product";
+import { eq } from "drizzle-orm";
+import dbConnect, { withId } from "@/db/db";
+import { products as productsTable } from "@/db/schema";
 import { formatCategory } from "@/lib/formatCategory";
 
 const getProduct = cache(async (id) => {
-  await dbConnect();
+  const db = await dbConnect();
   try {
-    return await Product.findById(id).lean();
+    const [row] = await db
+      .select()
+      .from(productsTable)
+      .where(eq(productsTable.id, id))
+      .limit(1);
+    return row ? withId(row) : null;
   } catch {
     return null;
   }

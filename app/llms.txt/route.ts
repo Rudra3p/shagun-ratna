@@ -1,8 +1,11 @@
-import dbConnect from "@/db/db";
-import Product from "@/models/product";
+import { count, desc } from "drizzle-orm";
+import dbConnect, { withId } from "@/db/db";
+import { products as productsTable } from "@/db/schema";
 import { formatCategory } from "@/lib/formatCategory";
 import { readRates } from "@/controllers/metalRateController";
 import { applyPricingToList } from "@/lib/pricing";
+
+export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://shagunratna.com";
 
@@ -10,25 +13,41 @@ const BASE_URL = "https://shagunratna.com";
 const MAX_PRODUCTS = 300;
 
 export async function GET() {
-  await dbConnect();
-  const [rawProducts, totalCount, rates] = await Promise.all([
-    Product.find()
-      .select("productName price category purity description offerPrice featured pricingMode metal metalWeight labourCost discount")
-      .sort({ featured: -1, createdAt: -1 })
-      .limit(MAX_PRODUCTS)
-      .lean(),
-    Product.countDocuments(),
+  const db = await dbConnect();
+  const [rawProducts, countRows, rates] = await Promise.all([
+    db
+      .select({
+        id: productsTable.id,
+        productName: productsTable.productName,
+        price: productsTable.price,
+        category: productsTable.category,
+        purity: productsTable.purity,
+        description: productsTable.description,
+        offerPrice: productsTable.offerPrice,
+        featured: productsTable.featured,
+        pricingMode: productsTable.pricingMode,
+        metal: productsTable.metal,
+        metalWeight: productsTable.metalWeight,
+        labourCost: productsTable.labourCost,
+        discount: productsTable.discount,
+      })
+      .from(productsTable)
+      .orderBy(desc(productsTable.featured), desc(productsTable.createdAt))
+      .limit(MAX_PRODUCTS),
+    db.select({ total: count() }).from(productsTable),
     readRates(),
   ]);
-  const products = applyPricingToList(rawProducts, rates);
+  const totalCount = Number(countRows[0]?.total || 0);
+  const products = applyPricingToList(rawProducts.map(withId), rates);
 
   const productLines = products
     .map((product) => {
-      const price = product.offerPrice > 0 ? product.offerPrice : product.price;
+      const price = (product.offerPrice ?? 0) > 0 ? (product.offerPrice ?? 0) : (product.price ?? 0);
       const purity = product.purity ? `${product.purity} ` : "";
-      const summary = product.description.length > 140
-        ? `${product.description.slice(0, 140).trim()}...`
-        : product.description;
+      const description = String(product.description || "");
+      const summary = description.length > 140
+        ? `${description.slice(0, 140).trim()}...`
+        : description;
       const category = formatCategory(product.category);
       return `- [${product.productName}](${BASE_URL}/collection/${product._id}): ${purity}${category} — ₹${price.toLocaleString("en-IN")}. ${summary}`;
     })

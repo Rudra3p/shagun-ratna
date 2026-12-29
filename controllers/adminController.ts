@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
-import Admin from "@/models/admin";
-import OTP from "@/models/otp";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import { and, eq, gte } from "drizzle-orm";
 import { Resend } from "resend";
+import dbConnect, { newId } from "@/db/db";
+import { admins, otps } from "@/db/schema";
 import { LoginSchema, OtpVerifySchema, UpdateProfileSchema } from "@/schemas/authAdminSchemas";
+import {
+  hashPassword,
+  verifyPassword,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from "@/lib/edgeAuth";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -24,10 +30,8 @@ const MAIL_SENDER = MAIL_FROM && MAIL_FROM_NAME ? `${MAIL_FROM_NAME} <${MAIL_FRO
 
 // Fallback to 2 minutes (120000ms) if ENV is missing
 const OTP_COOLDOWN = Number(process.env.OTP_COOLDOWN_MS) || 120000;
-
-interface TokenPayload {
-  id: string;
-}
+// Match previous MongoDB TTL index (300 seconds = 5 minutes)
+const OTP_TTL_MS = 300 * 1000;
 
 // ==========================================
 // UTILITY FUNCTIONS
@@ -39,10 +43,10 @@ const generateAlphanumericOTP = (length: number) => {
 };
 
 // Core helper to read the refresh token and extract the admin ID directly
-const getAdminIdFromRefreshToken = (req: Request): string | null => {
+const getAdminIdFromRefreshToken = async (req: Request): Promise<string | null> => {
   try {
     const cookieHeader = req.headers.get("cookie") || "";
-    
+
     // Parse out the refresh token cookie string value
     const refreshToken = cookieHeader
       .split(";")
@@ -52,14 +56,13 @@ const getAdminIdFromRefreshToken = (req: Request): string | null => {
     if (!refreshToken) return null;
 
     // Protection logic: prevents an unhandled 500 error if environment loading drops out
-    const secret = process.env.JWT_REFRESH_SECRET;
-    if (!secret) {
+    if (!process.env.JWT_REFRESH_SECRET) {
       console.error("❌ Configuration Error: process.env.JWT_REFRESH_SECRET is missing.");
       return null;
     }
 
     // Verify the refresh token signature directly using your refresh secret
-    const decoded = jwt.verify(refreshToken, secret) as TokenPayload;
+    const decoded = await verifyRefreshToken(refreshToken);
     return decoded.id;
   } catch (error) {
     console.error("🔐 Session Token Error:", error);
@@ -73,6 +76,7 @@ const getAdminIdFromRefreshToken = (req: Request): string | null => {
 
 export const adminLogin = async (req: Request) => {
   try {
+    const db = await dbConnect();
     const body = await req.json();
 
     // 1. Zod Validation (The Gatekeeper)
@@ -83,39 +87,48 @@ export const adminLogin = async (req: Request) => {
 
     // 2. Data is already trimmed and lowercased by Zod
     const { email, password } = validation.data;
-    const admin = await Admin.findOne({ email });
+    const [admin] = await db.select().from(admins).where(eq(admins.email, email)).limit(1);
 
     if (!admin) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
 
-    const isMatch = await bcrypt.compare(password, admin.password);
+    const isMatch = await verifyPassword(password, admin.password);
 
     if (!isMatch) {
-      admin.loginAttempts += 1;
-      await admin.save();
+      const nextAttempts = admin.loginAttempts + 1;
+      const now = new Date();
+      await db
+        .update(admins)
+        .set({ loginAttempts: nextAttempts, updatedAt: now })
+        .where(eq(admins.id, admin.id));
 
-      if (admin.loginAttempts >= 5) {
-        const now = new Date();
-
+      if (nextAttempts >= 5) {
         if (admin.lastOtpSentAt && (now.getTime() - admin.lastOtpSentAt.getTime() < OTP_COOLDOWN)) {
           const remainingSeconds = Math.ceil((OTP_COOLDOWN - (now.getTime() - admin.lastOtpSentAt.getTime())) / 1000);
           return NextResponse.json(
-            { error: `Too many attempts. Please wait ${remainingSeconds} seconds before requesting a new code.` }, 
+            { error: `Too many attempts. Please wait ${remainingSeconds} seconds before requesting a new code.` },
             { status: 429 }
           );
         }
 
         const directOTP = generateAlphanumericOTP(6);
-        await OTP.deleteMany({ email });
-        await OTP.create({ email, code: directOTP });
+        await db.delete(otps).where(eq(otps.email, email));
+        await db.insert(otps).values({
+          id: newId(),
+          email,
+          code: directOTP,
+          createdAt: now,
+        });
 
-        admin.lastOtpSentAt = now;
-        await admin.save();
+        await db
+          .update(admins)
+          .set({ lastOtpSentAt: now, updatedAt: now })
+          .where(eq(admins.id, admin.id));
 
         await resend.emails.send({
           from: MAIL_SENDER,
           to: email,
-          subject: 'Security Alert: Verification Code',
-          html: `Your security code is: <strong>${directOTP}</strong>`
+          subject: "Security Alert: Verification Code",
+          html: `Your security code is: <strong>${directOTP}</strong>`,
         });
 
         return NextResponse.json({ message: "OTP sent to your email.", step: "AWAITING_OTP" }, { status: 423 });
@@ -125,21 +138,24 @@ export const adminLogin = async (req: Request) => {
     }
 
     // 3. SUCCESS: Reset all security tracking
-    admin.loginAttempts = 0;
-    admin.lastOtpSentAt = null; 
-    await admin.save();
+    const now = new Date();
+    const accessToken = await signAccessToken(admin.id);
+    const refreshToken = await signRefreshToken(admin.id);
 
-    const accessToken = jwt.sign({ id: admin._id }, process.env.JWT_SECRET!, { expiresIn: "15m" });
-    const refreshToken = jwt.sign({ id: admin._id }, process.env.JWT_REFRESH_SECRET!, { expiresIn: "7d" });
-
-    admin.refreshToken = refreshToken;
-    await admin.save();
+    await db
+      .update(admins)
+      .set({
+        loginAttempts: 0,
+        lastOtpSentAt: null,
+        refreshToken,
+        updatedAt: now,
+      })
+      .where(eq(admins.id, admin.id));
 
     const response = NextResponse.json({ message: "Login successful" }, { status: 200 });
     response.cookies.set("shagun_admin_access", accessToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 900 });
     response.cookies.set("shagun_admin_refresh", refreshToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 604800 });
     return response;
-
   } catch (error) {
     console.error("Login Error:", error);
     return NextResponse.json({ error: "Server Error" }, { status: 500 });
@@ -148,6 +164,7 @@ export const adminLogin = async (req: Request) => {
 
 export const verifyOTP = async (req: Request) => {
   try {
+    const db = await dbConnect();
     const body = await req.json();
 
     // 1. Zod Validation
@@ -158,23 +175,30 @@ export const verifyOTP = async (req: Request) => {
 
     // 2. Data is already processed by Zod
     const { email, token } = validation.data;
+    const minCreatedAt = new Date(Date.now() - OTP_TTL_MS);
 
-    const otpRecord = await OTP.findOneAndDelete({ email, code: token });
-    
+    const [otpRecord] = await db
+      .select()
+      .from(otps)
+      .where(and(eq(otps.email, email), eq(otps.code, token), gte(otps.createdAt, minCreatedAt)))
+      .limit(1);
+
     if (!otpRecord) return NextResponse.json({ error: "Invalid or expired code" }, { status: 401 });
 
-    const admin = await Admin.findOne({ email });
+    // Consume OTP atomically (delete matching email rows)
+    await db.delete(otps).where(eq(otps.id, otpRecord.id));
+
+    const [admin] = await db.select().from(admins).where(eq(admins.email, email)).limit(1);
     if (!admin) return NextResponse.json({ error: "Access Denied" }, { status: 404 });
 
+    const accessToken = await signAccessToken(admin.id);
+    const refreshToken = await signRefreshToken(admin.id);
+
     // Reset attempts on successful OTP verification
-    admin.loginAttempts = 0;
-    await admin.save();
-
-    const accessToken = jwt.sign({ id: admin._id }, process.env.JWT_SECRET!, { expiresIn: "15m" });
-    const refreshToken = jwt.sign({ id: admin._id }, process.env.JWT_REFRESH_SECRET!, { expiresIn: "7d" });
-
-    admin.refreshToken = refreshToken;
-    await admin.save();
+    await db
+      .update(admins)
+      .set({ loginAttempts: 0, refreshToken, updatedAt: new Date() })
+      .where(eq(admins.id, admin.id));
 
     const response = NextResponse.json({ message: "Verified successfully" }, { status: 200 });
     response.cookies.set("shagun_admin_access", accessToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 900 });
@@ -189,30 +213,26 @@ export const refreshAccessToken = async (req: Request) => {
   try {
     const cookieHeader = req.headers.get("cookie") || "";
     const refreshToken = cookieHeader
-      .split(';')
-      .find(c => c.trim().startsWith('shagun_admin_refresh='))
-      ?.split('=')[1];
+      .split(";")
+      .find((c) => c.trim().startsWith("shagun_admin_refresh="))
+      ?.split("=")[1];
 
     if (!refreshToken) {
       return NextResponse.json({ error: "Unauthorized: No refresh token" }, { status: 401 });
     }
 
-    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET!) as { id: string };
+    const decoded = await verifyRefreshToken(refreshToken);
 
-    const newAccessToken = jwt.sign(
-      { id: decoded.id }, 
-      process.env.JWT_SECRET!, 
-      { expiresIn: "15m" }
-    );
+    const newAccessToken = await signAccessToken(decoded.id);
 
     const response = NextResponse.json({ message: "Token refreshed successfully" }, { status: 200 });
-    
-    response.cookies.set("shagun_admin_access", newAccessToken, { 
-      httpOnly: true, 
-      secure: process.env.NODE_ENV === "production", 
-      sameSite: "lax", 
-      path: "/", 
-      maxAge: 900 
+
+    response.cookies.set("shagun_admin_access", newAccessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 900,
     });
 
     return response;
@@ -223,11 +243,11 @@ export const refreshAccessToken = async (req: Request) => {
 
 export const adminLogout = async () => {
   const response = NextResponse.json({ message: "Logged out" }, { status: 200 });
-  
+
   // Clear cookies by setting maxAge to 0
   response.cookies.set("shagun_admin_access", "", { maxAge: 0, path: "/" });
   response.cookies.set("shagun_admin_refresh", "", { maxAge: 0, path: "/" });
-  
+
   return response;
 };
 
@@ -238,15 +258,31 @@ export const adminLogout = async () => {
 // FETCH PROFILE DATA
 export const getAdminProfile = async (req: Request) => {
   try {
-    const adminId = getAdminIdFromRefreshToken(req);
+    const db = await dbConnect();
+    const adminId = await getAdminIdFromRefreshToken(req);
     if (!adminId) {
       return NextResponse.json({ error: "Unauthorized: Session expired" }, { status: 401 });
     }
 
-    const admin = await Admin.findById(adminId).select("-password -refreshToken");
+    const [admin] = await db
+      .select({
+        id: admins.id,
+        username: admins.username,
+        email: admins.email,
+        mobile: admins.mobile,
+        loginAttempts: admins.loginAttempts,
+        lockUntil: admins.lockUntil,
+        lastOtpSentAt: admins.lastOtpSentAt,
+        createdAt: admins.createdAt,
+        updatedAt: admins.updatedAt,
+      })
+      .from(admins)
+      .where(eq(admins.id, adminId))
+      .limit(1);
+
     if (!admin) return NextResponse.json({ error: "Admin not found" }, { status: 404 });
 
-    return NextResponse.json(admin, { status: 200 });
+    return NextResponse.json({ ...admin, _id: admin.id }, { status: 200 });
   } catch (error) {
     console.error("Fetch Profile Error:", error);
     return NextResponse.json({ error: "Server Error" }, { status: 500 });
@@ -256,7 +292,8 @@ export const getAdminProfile = async (req: Request) => {
 // UPDATE PROFILE DATA
 export const updateAdminProfile = async (req: Request) => {
   try {
-    const adminId = getAdminIdFromRefreshToken(req);
+    const db = await dbConnect();
+    const adminId = await getAdminIdFromRefreshToken(req);
     if (!adminId) {
       return NextResponse.json({ error: "Unauthorized: Session expired" }, { status: 401 });
     }
@@ -268,28 +305,40 @@ export const updateAdminProfile = async (req: Request) => {
     }
 
     const { username, email, mobile, password } = validation.data;
-    const admin = await Admin.findById(adminId);
+    const [admin] = await db.select().from(admins).where(eq(admins.id, adminId)).limit(1);
     if (!admin) return NextResponse.json({ error: "Admin not found" }, { status: 404 });
 
     if (email !== admin.email) {
-      const existingEmail = await Admin.findOne({ email });
+      const [existingEmail] = await db.select({ id: admins.id }).from(admins).where(eq(admins.email, email)).limit(1);
       if (existingEmail) return NextResponse.json({ error: "Email already in use" }, { status: 400 });
     }
 
-    admin.username = username;
-    admin.email = email;
-    admin.mobile = mobile;
+    const patch: {
+      username: string;
+      email: string;
+      mobile: number;
+      password?: string;
+      updatedAt: Date;
+    } = {
+      username,
+      email,
+      mobile: Number(mobile),
+      updatedAt: new Date(),
+    };
 
     if (password && password.trim() !== "") {
-      admin.password = await bcrypt.hash(password, 10);
+      patch.password = await hashPassword(password);
     }
 
-    await admin.save();
+    await db.update(admins).set(patch).where(eq(admins.id, admin.id));
 
-    return NextResponse.json({ 
-      message: "Profile updated successfully",
-      admin: { username: admin.username, email: admin.email, mobile: admin.mobile }
-    }, { status: 200 });
+    return NextResponse.json(
+      {
+        message: "Profile updated successfully",
+        admin: { username: patch.username, email: patch.email, mobile: patch.mobile },
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Update Profile Error:", error);
     return NextResponse.json({ error: "Server Error" }, { status: 500 });

@@ -12,14 +12,14 @@ export interface MetalRates {
 }
 
 export interface PricedProduct {
-  pricingMode?: string;
-  metal?: string;
-  metalWeight?: number | string;
-  labourCost?: number | string;
-  purity?: string;
-  price?: number;
-  discount?: number;
-  offerPrice?: number;
+  pricingMode?: string | null;
+  metal?: string | null;
+  metalWeight?: number | string | null;
+  labourCost?: number | string | null;
+  purity?: string | null;
+  price?: number | null;
+  discount?: number | null;
+  offerPrice?: number | null;
   [key: string]: unknown;
 }
 
@@ -46,11 +46,11 @@ const RATE_FIELD_BY_METAL: Record<string, keyof MetalRates> = {
   Platinum: 'platinumRatePerGram',
 };
 
-export function rateFieldFor(metal?: string): keyof MetalRates {
+export function rateFieldFor(metal?: string | null): keyof MetalRates {
   return RATE_FIELD_BY_METAL[metal ?? ''] ?? 'goldRatePerGram';
 }
 
-export function purityFactor(purity?: string): number {
+export function purityFactor(purity?: string | null): number {
   if (!purity) return 1;
   const hit = PURITY_FACTORS.find((p) => p.match.test(purity));
   return hit ? hit.factor : 1;

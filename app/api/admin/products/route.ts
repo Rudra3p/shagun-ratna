@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   // Handle Signed Cloudinary Upload Signature Requests
   if (body.action === 'get-upload-url') {
     const folder = body.folder || 'shagun_ratna/products';
-    const signatureData = generateUploadSignature(folder);
+    const signatureData = await generateUploadSignature(folder);
     return NextResponse.json(signatureData);
   }
 

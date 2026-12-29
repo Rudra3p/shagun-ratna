@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shagun-ratna",
+  "main": "./custom-worker.ts",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Self-reference service binding matching the worker name
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "shagun-ratna"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shagun-ratna-db",
+      // Replace with your real Cloudflare D1 database_id before deploying
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      // R2 bucket for OpenNext ISR / incremental cache
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "shagun-ratna-opennext-cache"
+    }
+  ]
+}

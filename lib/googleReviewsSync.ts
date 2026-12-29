@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import Review from "@/models/reviews";
+import { eq, inArray } from "drizzle-orm";
+import dbConnect, { newId } from "@/db/db";
+import { reviews as reviewsTable } from "@/db/schema";
 import { uploadBuffer } from "@/lib/cloudinaryService";
 
 const DAILY_REVIEW_LIMIT = 15;
@@ -135,24 +137,29 @@ async function uploadAuthorImage(imageUrl: string, sourceReviewId: string): Prom
 }
 
 async function removeExistingExactDuplicates(): Promise<number> {
-  const duplicateGroups = await Review.aggregate([
-    { $group: { _id: { name: "$name" }, ids: { $push: "$_id" }, count: { $sum: 1 } } },
-    { $match: { count: { $gt: 1 } } },
-  ]);
+  const db = await dbConnect();
+  const allReviews = await db.select().from(reviewsTable);
+
+  const byName = new Map<string, (typeof allReviews)>();
+  for (const row of allReviews) {
+    const existing = byName.get(row.name) || [];
+    existing.push(row);
+    byName.set(row.name, existing);
+  }
 
   let removed = 0;
-  for (const group of duplicateGroups) {
-    const docs = await Review.find({ _id: { $in: group.ids } }).lean();
+  for (const docs of byName.values()) {
+    if (docs.length <= 1) continue;
     docs.sort((a, b) => {
-      const aScore = (a.sourceReviewId && a.sourceReviewId !== "NONE") ? 1 : 0;
-      const bScore = (b.sourceReviewId && b.sourceReviewId !== "NONE") ? 1 : 0;
+      const aScore = a.sourceReviewId && a.sourceReviewId !== "NONE" ? 1 : 0;
+      const bScore = b.sourceReviewId && b.sourceReviewId !== "NONE" ? 1 : 0;
       return bScore - aScore;
     });
 
-    const toDelete = docs.slice(1).map((d) => d._id);
+    const toDelete = docs.slice(1).map((d) => d.id);
     if (toDelete.length > 0) {
-      const result = await Review.deleteMany({ _id: { $in: toDelete } });
-      removed += result.deletedCount;
+      await db.delete(reviewsTable).where(inArray(reviewsTable.id, toDelete));
+      removed += toDelete.length;
     }
   }
 
@@ -236,40 +243,49 @@ export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
     .filter((review): review is NonNullable<typeof review> => review !== null)
     .slice(0, limit);
 
+  const db = await dbConnect();
   const duplicatesRemoved = await removeExistingExactDuplicates();
   let inserted = 0;
   let updated = 0;
 
+  // Cache existing rows for case-insensitive reviewer name matching
+  const existingRows = await db.select().from(reviewsTable);
+  const byNameLower = new Map(existingRows.map((row) => [row.name.trim().toLowerCase(), row]));
+
   for (const review of reviews) {
     try {
       // 1. Check if a review with this exact sourceReviewId exists
-      const existingById = await Review.findOne({ sourceReviewId: review.sourceReviewId });
+      const [existingById] = await db
+        .select()
+        .from(reviewsTable)
+        .where(eq(reviewsTable.sourceReviewId, review.sourceReviewId))
+        .limit(1);
+
       if (existingById) {
         const existingAvatar = existingById.authorImage || "";
         const authorImage = existingAvatar.includes("res.cloudinary.com")
           ? existingAvatar
           : (review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : existingAvatar);
 
-        await Review.updateOne(
-          { _id: existingById._id },
-          {
-            $set: {
-              rating: review.rating,
-              reviewDate: review.reviewDate || existingById.reviewDate,
-              reviewUrl: review.reviewUrl || existingById.reviewUrl,
-              authorImage,
-              text: review.text,
-              approved: true,
-            },
-          }
-        );
+        const now = new Date();
+        await db
+          .update(reviewsTable)
+          .set({
+            rating: review.rating,
+            reviewDate: review.reviewDate || existingById.reviewDate,
+            reviewUrl: review.reviewUrl || existingById.reviewUrl,
+            authorImage,
+            text: review.text,
+            approved: true,
+            updatedAt: now,
+          })
+          .where(eq(reviewsTable.id, existingById.id));
         updated++;
         continue;
       }
 
-      // 2. Check if an existing review matches the reviewer's name
-      const namePattern = new RegExp(`^${escapeRegex(review.name)}$`, "i");
-      const existingByName = await Review.findOne({ name: namePattern });
+      // 2. Check if an existing review matches the reviewer's name (case-insensitive)
+      const existingByName = byNameLower.get(review.name.trim().toLowerCase());
 
       if (existingByName) {
         const existingAvatar = existingByName.authorImage || "";
@@ -277,21 +293,21 @@ export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
           ? existingAvatar
           : (review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : existingAvatar);
 
+        const now = new Date();
         // Connect existing review to this sourceReviewId and update its metadata
-        await Review.updateOne(
-          { _id: existingByName._id },
-          {
-            $set: {
-              sourceReviewId: review.sourceReviewId,
-              rating: review.rating,
-              reviewDate: review.reviewDate || existingByName.reviewDate,
-              reviewUrl: review.reviewUrl || existingByName.reviewUrl,
-              authorImage,
-              text: review.text,
-              approved: true,
-            },
-          }
-        );
+        await db
+          .update(reviewsTable)
+          .set({
+            sourceReviewId: review.sourceReviewId,
+            rating: review.rating,
+            reviewDate: review.reviewDate || existingByName.reviewDate,
+            reviewUrl: review.reviewUrl || existingByName.reviewUrl,
+            authorImage,
+            text: review.text,
+            approved: true,
+            updatedAt: now,
+          })
+          .where(eq(reviewsTable.id, existingByName.id));
         updated++;
         continue;
       }
@@ -300,12 +316,26 @@ export async function syncGoogleReviews(limit = DAILY_REVIEW_LIMIT) {
       const uploadedImage = review.authorImage ? await uploadAuthorImage(review.authorImage, review.sourceReviewId) : "";
       const safeName = review.name.length >= 2 ? review.name : `${review.name} Patron`;
       const safeText = review.text.length >= 5 ? review.text : `Rated ${review.rating} stars on Google Reviews`;
-      await Review.create({
-        ...review,
-        name: safeName,
-        text: safeText,
-        authorImage: uploadedImage,
-      });
+      const now = new Date();
+      const [created] = await db
+        .insert(reviewsTable)
+        .values({
+          id: newId(),
+          name: safeName,
+          product: review.product || "Google Review",
+          text: safeText,
+          rating: review.rating,
+          approved: true,
+          featured: false,
+          sourceReviewId: review.sourceReviewId,
+          authorImage: uploadedImage,
+          reviewDate: review.reviewDate ?? null,
+          reviewUrl: review.reviewUrl ?? null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      byNameLower.set(safeName.trim().toLowerCase(), created);
       inserted++;
     } catch (itemErr) {
       console.warn(`[Review Sync] Skipped review ${review.sourceReviewId}:`, itemErr);

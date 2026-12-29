@@ -1,39 +1,43 @@
 import { NextResponse } from "next/server";
+import { count, eq, gte, sql } from "drizzle-orm";
 import dbConnect from "@/db/db";
-import Product from "@/models/product";
-import Review from "@/models/reviews";
-import Inquiry from "@/models/Inquiry";
-import VisitLog from "@/models/VisitLog";
+import { inquiries, products, reviews, visitLogs } from "@/db/schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const getDashboardStats = async (): Promise<NextResponse> => {
   try {
-    await dbConnect();
+    const db = await dbConnect();
 
     // No user accounts on the site any more (visitors answer a local-only survey
     // instead of registering), so there is no registered-user count to report.
-    // Rolling 30 days, inclusive of today — VisitLog keys are "YYYY-MM-DD" strings,
-    // so a lexicographic $gte is the same as a date comparison.
+    // Rolling 30 days, inclusive of today — visit_logs.date keys are "YYYY-MM-DD"
+    // strings, so a lexicographic >= is the same as a date comparison.
     const monthStartKey = new Date(Date.now() - 29 * DAY_MS).toISOString().slice(0, 10);
 
-    const [totalProducts, pendingInquiries, reviewStats, visitLogs] = await Promise.all([
-      Product.countDocuments(),
+    const [productCountRows, inquiryCountRows, reviewStatsRows, visitLogRows] = await Promise.all([
+      db.select({ total: count() }).from(products),
       // Only the ones still awaiting a reply. This used to count every inquiry ever
       // received, under a card headed "Pending" — the client would chase enquiries
       // they had already dealt with.
-      Inquiry.countDocuments({ status: "pending" }),
-      Review.aggregate([
-        { $group: { _id: null, totalReviews: { $sum: 1 }, avgRating: { $avg: "$rating" } } },
-      ]),
-      VisitLog.find({ date: { $gte: monthStartKey } }).select("count").lean(),
+      db.select({ total: count() }).from(inquiries).where(eq(inquiries.status, "pending")),
+      db
+        .select({
+          totalReviews: count(),
+          avgRating: sql<number>`coalesce(avg(${reviews.rating}), 0)`,
+        })
+        .from(reviews),
+      db
+        .select({ count: visitLogs.count })
+        .from(visitLogs)
+        .where(gte(visitLogs.date, monthStartKey)),
     ]);
 
-    const { totalReviews = 0, avgRating = 0 } = reviewStats[0] || {};
-    const monthlyVisitors = (visitLogs as { count?: number }[]).reduce(
-      (sum, log) => sum + (log.count || 0),
-      0
-    );
+    const totalProducts = Number(productCountRows[0]?.total || 0);
+    const pendingInquiries = Number(inquiryCountRows[0]?.total || 0);
+    const totalReviews = Number(reviewStatsRows[0]?.totalReviews || 0);
+    const avgRating = Number(reviewStatsRows[0]?.avgRating || 0);
+    const monthlyVisitors = visitLogRows.reduce((sum, log) => sum + (log.count || 0), 0);
 
     const dashboardData = {
       totalProducts,
@@ -43,10 +47,7 @@ export const getDashboardStats = async (): Promise<NextResponse> => {
       monthlyVisitors,
     };
 
-    return NextResponse.json(
-      { success: true, data: dashboardData },
-      { status: 200 }
-    );
+    return NextResponse.json({ success: true, data: dashboardData }, { status: 200 });
   } catch (error) {
     console.error("Dashboard API Error:", error);
     return NextResponse.json(

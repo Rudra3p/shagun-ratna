@@ -27,7 +27,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     }
 
     const folder = body.folder || "shagun_ratna/site";
-    const signatureData = generateUploadSignature(folder);
+    const signatureData = await generateUploadSignature(folder);
     return NextResponse.json(signatureData);
   }
 

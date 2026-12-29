@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import dbConnect from "@/db/db";
-import Product from "@/models/product";
+import { eq } from "drizzle-orm";
+import dbConnect, { withId } from "@/db/db";
+import { products as productsTable } from "@/db/schema";
 import { readRates } from "@/controllers/metalRateController";
 import { applyPricing } from "@/lib/pricing";
 import { withPublicCache } from "@/lib/cacheHeaders";
@@ -11,10 +12,15 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await dbConnect();
+    const db = await dbConnect();
     const { id } = await params;
 
-    const product = await Product.findById(id).lean();
+    const [product] = await db
+      .select()
+      .from(productsTable)
+      .where(eq(productsTable.id, id))
+      .limit(1);
+
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
@@ -22,7 +28,7 @@ export async function GET(
     // Reprice from the live metal rates if this piece is formula-priced
     const rates = await readRates();
     return withPublicCache(
-      NextResponse.json({ product: applyPricing(product, rates) }, { status: 200 })
+      NextResponse.json({ product: applyPricing(withId(product), rates) }, { status: 200 })
     );
   } catch (error) {
     console.error("Single product fetch failed:", error);

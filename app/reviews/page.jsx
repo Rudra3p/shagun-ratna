@@ -6,9 +6,9 @@ import PageDivider from "@/components/PageDivider";
 import { GOOGLE_REVIEW_URL } from "@/lib/googleReview";
 import Link from "next/link";
 
-// Reviews are managed in the admin panel and fetched live from MongoDB.
-// Revalidates every 5 minutes (matching /collection).
-export const revalidate = 300;
+// Reviews are managed in the admin panel and fetched live from Cloudflare D1.
+// Marked force-dynamic so build-time prerendering does not require a live D1 binding.
+export const dynamic = "force-dynamic";
 
 const GoogleIcon = ({ size = 16, className = "" }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} className={className}>

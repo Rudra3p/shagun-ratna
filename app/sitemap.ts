@@ -1,15 +1,19 @@
 import type { MetadataRoute } from "next";
 import dbConnect from "@/db/db";
-import Product from "@/models/product";
+import { products as productsTable } from "@/db/schema";
+
+export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://shagunratna.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  await dbConnect();
-  const products = await Product.find().select("_id updatedAt").lean();
+  const db = await dbConnect();
+  const rows = await db
+    .select({ id: productsTable.id, updatedAt: productsTable.updatedAt })
+    .from(productsTable);
 
-  const productEntries: MetadataRoute.Sitemap = products.map((product) => ({
-    url: `${BASE_URL}/collection/${product._id}`,
+  const productEntries: MetadataRoute.Sitemap = rows.map((product) => ({
+    url: `${BASE_URL}/collection/${product.id}`,
     lastModified: product.updatedAt,
     changeFrequency: "weekly",
     priority: 0.8,

@@ -1,4 +1,9 @@
 /** @type {import('next').NextConfig} */
+const { initOpenNextCloudflareForDev } = require('@opennextjs/cloudflare');
+
+if (process.argv.includes('dev')) {
+  initOpenNextCloudflareForDev();
+}
 
 const PRIVATE_HEADERS = [
   {
@@ -27,9 +32,7 @@ const PUBLIC_ASSET_HEADERS = [
 ];
 
 const nextConfig = {
-  output: 'standalone',
   poweredByHeader: false,
-  serverExternalPackages: ['cloudinary'],
 
   images: {
     // Images are served directly from Cloudinary (auto-optimized) and static

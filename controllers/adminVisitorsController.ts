@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import dbConnect from "@/db/db";
-import ClarityStat from "@/models/ClarityStat";
+import { asc, eq, gte } from "drizzle-orm";
+import dbConnect, { newId, type AppDatabase } from "@/db/db";
+import { clarityStats } from "@/db/schema";
 
 const CLARITY_ENDPOINT = process.env.CLARITY_API_ENDPOINT;
 const CLARITY_TOKEN = process.env.CLARITY_API_TOKEN;
@@ -35,14 +36,18 @@ function extractTrafficTotals(payload: unknown): ClarityTotals {
   return totals;
 }
 
-async function syncClarityStats(): Promise<void> {
+async function syncClarityStats(db: AppDatabase): Promise<void> {
   if (!CLARITY_ENDPOINT || !CLARITY_TOKEN) {
     console.warn("Clarity sync skipped: CLARITY_API_ENDPOINT/CLARITY_API_TOKEN not configured");
     return;
   }
 
   const todayKey = toDateKey(new Date());
-  const existing = await ClarityStat.findOne({ date: todayKey });
+  const [existing] = await db
+    .select()
+    .from(clarityStats)
+    .where(eq(clarityStats.date, todayKey))
+    .limit(1);
 
   if (existing?.lastSyncedAt && Date.now() - existing.lastSyncedAt.getTime() < MIN_SYNC_INTERVAL_MS) {
     return;
@@ -60,29 +65,52 @@ async function syncClarityStats(): Promise<void> {
 
   const payload = await res.json();
   const totals = extractTrafficTotals(payload);
+  const now = new Date();
 
-  await ClarityStat.findOneAndUpdate(
-    { date: todayKey },
-    { ...totals, lastSyncedAt: new Date() },
-    { upsert: true }
-  );
+  await db
+    .insert(clarityStats)
+    .values({
+      id: newId(),
+      date: todayKey,
+      sessions: totals.sessions,
+      visitors: totals.visitors,
+      botSessions: totals.botSessions,
+      lastSyncedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: clarityStats.date,
+      set: {
+        sessions: totals.sessions,
+        visitors: totals.visitors,
+        botSessions: totals.botSessions,
+        lastSyncedAt: now,
+        updatedAt: now,
+      },
+    });
 }
 
 export const getVisitorStats = async (): Promise<NextResponse> => {
   try {
-    await dbConnect();
+    const db = await dbConnect();
 
     try {
-      await syncClarityStats();
+      await syncClarityStats(db);
     } catch (error) {
       console.error("Clarity sync failed, serving cached data:", error);
     }
 
     const since = toDateKey(new Date(Date.now() - (HISTORY_DAYS - 1) * 24 * 60 * 60 * 1000));
-    const rows = await ClarityStat.find({ date: { $gte: since } })
-      .sort({ date: 1 })
-      .select("date sessions visitors")
-      .lean();
+    const rows = await db
+      .select({
+        date: clarityStats.date,
+        sessions: clarityStats.sessions,
+        visitors: clarityStats.visitors,
+      })
+      .from(clarityStats)
+      .where(gte(clarityStats.date, since))
+      .orderBy(asc(clarityStats.date));
 
     const chart = rows.map((r) => ({ date: r.date, visitors: r.visitors, sessions: r.sessions }));
     const today = chart[chart.length - 1] || { date: toDateKey(new Date()), visitors: 0, sessions: 0 };

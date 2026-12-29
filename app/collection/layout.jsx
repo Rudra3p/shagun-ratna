@@ -1,5 +1,6 @@
-import dbConnect from "@/db/db";
-import Product from "@/models/product";
+import { desc } from "drizzle-orm";
+import dbConnect, { withId } from "@/db/db";
+import { products as productsTable } from "@/db/schema";
 import { SITE_URL, breadcrumbJsonLd, JsonLd } from "@/lib/seo";
 import { readRates } from "@/controllers/metalRateController";
 import { applyPricingToList } from "@/lib/pricing";
@@ -7,8 +8,9 @@ import { applyPricingToList } from "@/lib/pricing";
 // The grid itself is client-fetched, so the server HTML carries no product text for
 // crawlers to read. Emitting the catalog as ItemList structured data below gives
 // Google the real pieces without depending on it executing the page's JavaScript.
-// Revalidated rather than request-time rendered so the page stays edge-cacheable.
-export const revalidate = 300;
+// Marked force-dynamic so build-time prerendering does not try to boot a local D1
+// runtime; Cloudflare CDN caches the rendered catalog response at the edge.
+export const dynamic = "force-dynamic";
 
 const MAX_LISTED = 30;
 
@@ -44,14 +46,26 @@ export const metadata = {
 };
 
 export default async function CollectionLayout({ children }) {
-  await dbConnect();
-  const rawProducts = await Product.find()
-    // Formula fields included so structured-data prices match what shoppers see
-    .select("productName imageUrl price offerPrice updatedAt purity pricingMode metal metalWeight labourCost discount")
-    .sort({ featured: -1, createdAt: -1 })
-    .limit(MAX_LISTED)
-    .lean();
-  const products = applyPricingToList(rawProducts, await readRates());
+  const db = await dbConnect();
+  const rawProducts = await db
+    .select({
+      id: productsTable.id,
+      productName: productsTable.productName,
+      imageUrl: productsTable.imageUrl,
+      price: productsTable.price,
+      offerPrice: productsTable.offerPrice,
+      updatedAt: productsTable.updatedAt,
+      purity: productsTable.purity,
+      pricingMode: productsTable.pricingMode,
+      metal: productsTable.metal,
+      metalWeight: productsTable.metalWeight,
+      labourCost: productsTable.labourCost,
+      discount: productsTable.discount,
+    })
+    .from(productsTable)
+    .orderBy(desc(productsTable.featured), desc(productsTable.createdAt))
+    .limit(MAX_LISTED);
+  const products = applyPricingToList(rawProducts.map(withId), await readRates());
 
   const collectionJsonLd = {
     "@context": "https://schema.org",

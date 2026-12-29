@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
+import { gte } from "drizzle-orm";
 import dbConnect from "@/db/db";
-import Inquiry from "@/models/Inquiry";
-import Product from "@/models/product";
-import Review from "@/models/reviews";
-import VisitLog from "@/models/VisitLog";
+import { inquiries, products, reviews, visitLogs } from "@/db/schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,7 +18,7 @@ const countByDay = (docs: { createdAt: Date }[]): Map<string, number> => {
 
 export const getHistoryStats = async (req: Request): Promise<NextResponse> => {
   try {
-    await dbConnect();
+    const db = await dbConnect();
 
     const url = new URL(req.url);
     const range = url.searchParams.get("range") === "weekly" ? "weekly" : "daily";
@@ -30,19 +28,22 @@ export const getHistoryStats = async (req: Request): Promise<NextResponse> => {
     const startDate = new Date(now.getTime() - (totalDays - 1) * DAY_MS);
     startDate.setUTCHours(0, 0, 0, 0);
 
-    const [inquiries, reviews, products, visits] = await Promise.all([
-      Inquiry.find({ createdAt: { $gte: startDate } }).select("createdAt").lean(),
-      Review.find({ createdAt: { $gte: startDate } }).select("createdAt").lean(),
-      Product.find({ createdAt: { $gte: startDate } }).select("createdAt").lean(),
-      VisitLog.find({ date: { $gte: toDateKey(startDate) } }).select("date count").lean(),
+    const [inquiryRows, reviewRows, productRows, visitRows] = await Promise.all([
+      db.select({ createdAt: inquiries.createdAt }).from(inquiries).where(gte(inquiries.createdAt, startDate)),
+      db.select({ createdAt: reviews.createdAt }).from(reviews).where(gte(reviews.createdAt, startDate)),
+      db.select({ createdAt: products.createdAt }).from(products).where(gte(products.createdAt, startDate)),
+      db
+        .select({ date: visitLogs.date, count: visitLogs.count })
+        .from(visitLogs)
+        .where(gte(visitLogs.date, toDateKey(startDate))),
     ]);
 
-    const inquiryByDay = countByDay(inquiries as { createdAt: Date }[]);
-    const reviewByDay = countByDay(reviews as { createdAt: Date }[]);
-    const productByDay = countByDay(products as { createdAt: Date }[]);
+    const inquiryByDay = countByDay(inquiryRows);
+    const reviewByDay = countByDay(reviewRows);
+    const productByDay = countByDay(productRows);
 
     const visitByDay = new Map<string, number>();
-    for (const v of visits as { date: string; count: number }[]) {
+    for (const v of visitRows) {
       visitByDay.set(v.date, v.count);
     }
 

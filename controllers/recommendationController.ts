@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-import Product from "@/models/product";
-import dbConnect from "@/db/db";
+import dbConnect, { withId } from "@/db/db";
+import { products as productsTable } from "@/db/schema";
 import { readRates } from "@/controllers/metalRateController";
 import { applyPricingToList } from "@/lib/pricing";
-
-// Guards against a stone name being read as a pattern once it goes into $in.
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A visitor can only have a handful of stones; anything beyond this is noise.
 const MAX_GEMSTONES = 8;
@@ -18,16 +15,23 @@ const MAX_GEMSTONES = 8;
 const findByGemstone = async (gemstonesParam: string | null) => {
   const names = (gemstonesParam || "")
     .split(",")
-    .map((name) => name.trim())
+    .map((name) => name.trim().toLowerCase())
     .filter(Boolean)
     .slice(0, MAX_GEMSTONES);
 
   if (names.length === 0) return [];
 
-  // Anchored and case-insensitive: "Ruby" should not also pull in "Ruby Red Spinel"
-  // from a free-typed category, but it should still match a lowercased "ruby".
-  const patterns = names.map((name) => new RegExp(`^${escapeRegex(name)}$`, "i"));
-  return Product.find({ category: { $in: patterns } }).lean();
+  const targetSet = new Set(names);
+  const db = await dbConnect();
+  const allProducts = await db.select().from(productsTable);
+
+  // Exact case-insensitive category match: "Ruby" should not match "Ruby Red Spinel"
+  return allProducts
+    .filter((product) =>
+      Array.isArray(product.category) &&
+      product.category.some((cat) => targetSet.has(String(cat).trim().toLowerCase()))
+    )
+    .map(withId);
 };
 
 // Recommendations are driven by the visitor's survey answers (name/age/gender and

@@ -1,16 +1,3 @@
-import mongoose, { Schema } from "mongoose";
+import type { clarityStats } from "@/db/schema";
 
-const clarityStatSchema = new Schema(
-  {
-    date: { type: String, required: true, unique: true }, // YYYY-MM-DD
-    sessions: { type: Number, default: 0 },
-    visitors: { type: Number, default: 0 }, // distinct users
-    botSessions: { type: Number, default: 0 },
-    lastSyncedAt: { type: Date, default: null },
-  },
-  { timestamps: true }
-);
-
-const ClarityStat = mongoose.models.ClarityStat || mongoose.model("ClarityStat", clarityStatSchema);
-
-export default ClarityStat;
+export type IClarityStat = typeof clarityStats.$inferSelect & { _id?: string };

@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 
     if (body.action === "get-upload-url") {
       const folder = body.folder || "shagun_ratna/reviews";
-      const signatureData = generateUploadSignature(folder);
+      const signatureData = await generateUploadSignature(folder);
       return NextResponse.json(signatureData);
     }
 

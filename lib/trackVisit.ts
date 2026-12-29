@@ -1,14 +1,27 @@
-import dbConnect from "@/db/db";
-import VisitLog from "@/models/VisitLog";
+import { sql } from "drizzle-orm";
+import dbConnect, { newId } from "@/db/db";
+import { visitLogs } from "@/db/schema";
 
 export async function trackVisit(dateKey: string): Promise<void> {
   try {
-    await dbConnect();
-    await VisitLog.findOneAndUpdate(
-      { date: dateKey },
-      { $inc: { count: 1 } },
-      { upsert: true }
-    );
+    const db = await dbConnect();
+    const now = new Date();
+    await db
+      .insert(visitLogs)
+      .values({
+        id: newId(),
+        date: dateKey,
+        count: 1,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: visitLogs.date,
+        set: {
+          count: sql`${visitLogs.count} + 1`,
+          updatedAt: now,
+        },
+      });
   } catch (error) {
     console.error("Visit tracking failed:", error);
   }
