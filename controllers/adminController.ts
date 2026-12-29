@@ -12,7 +12,15 @@ import {
   verifyRefreshToken,
 } from "@/lib/edgeAuth";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Lazy-initialized at request time so `next build` on CI does not fail when
+// runtime secrets are absent, and Cloudflare Workers always reads live secrets.
+function getResendClient() {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("Configuration Error: process.env.RESEND_API_KEY is missing.");
+  }
+  return new Resend(apiKey);
+}
 
 // Who the login code appears to come from.
 //
@@ -24,9 +32,11 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // The fix is to verify shagunratna.com in Resend (Domains -> Add Domain, then the
 // DNS records it gives you), and set MAIL_FROM=no-reply@shagunratna.com. After that
 // codes reach any address.
-const MAIL_FROM = process.env.MAIL_FROM;
-const MAIL_FROM_NAME = process.env.MAIL_FROM_NAME;
-const MAIL_SENDER = MAIL_FROM && MAIL_FROM_NAME ? `${MAIL_FROM_NAME} <${MAIL_FROM}>` : (MAIL_FROM || "");
+function getMailSender() {
+  const mailFrom = process.env.MAIL_FROM;
+  const mailFromName = process.env.MAIL_FROM_NAME;
+  return mailFrom && mailFromName ? `${mailFromName} <${mailFrom}>` : (mailFrom || "");
+}
 
 // Fallback to 2 minutes (120000ms) if ENV is missing
 const OTP_COOLDOWN = Number(process.env.OTP_COOLDOWN_MS) || 120000;
@@ -124,8 +134,8 @@ export const adminLogin = async (req: Request) => {
           .set({ lastOtpSentAt: now, updatedAt: now })
           .where(eq(admins.id, admin.id));
 
-        await resend.emails.send({
-          from: MAIL_SENDER,
+        await getResendClient().emails.send({
+          from: getMailSender(),
           to: email,
           subject: "Security Alert: Verification Code",
           html: `Your security code is: <strong>${directOTP}</strong>`,
