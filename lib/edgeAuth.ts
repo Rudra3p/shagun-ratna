@@ -1,6 +1,22 @@
 import { SignJWT, jwtVerify } from "jose";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 const textEncoder = new TextEncoder();
+
+async function getSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET"): Promise<string> {
+  const fromProcess = process.env[name];
+  if (fromProcess) return fromProcess;
+
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const fromEnv = env?.[name];
+    if (typeof fromEnv === "string" && fromEnv.length > 0) return fromEnv;
+  } catch {
+    // Fall through to missing-secret error
+  }
+
+  throw new Error(`Configuration Error: ${name} is missing.`);
+}
 
 // Cloudflare Workers Free Tier enforces a 10ms CPU limit per request and caps
 // Web Crypto PBKDF2 at 100,000 iterations. 10,000 iterations keeps password
@@ -113,10 +129,7 @@ export async function verifyPassword(
  * Signs a short-lived (15m) HS256 admin access token using `jose`.
  */
 export async function signAccessToken(adminId: string): Promise<string> {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error("Configuration Error: process.env.JWT_SECRET is missing.");
-  }
+  const secret = await getSecret("JWT_SECRET");
 
   return new SignJWT({ id: String(adminId) })
     .setProtectedHeader({ alg: "HS256" })
@@ -129,10 +142,7 @@ export async function signAccessToken(adminId: string): Promise<string> {
  * Signs a long-lived (7d) HS256 admin refresh token using `jose`.
  */
 export async function signRefreshToken(adminId: string): Promise<string> {
-  const secret = process.env.JWT_REFRESH_SECRET;
-  if (!secret) {
-    throw new Error("Configuration Error: process.env.JWT_REFRESH_SECRET is missing.");
-  }
+  const secret = await getSecret("JWT_REFRESH_SECRET");
 
   return new SignJWT({ id: String(adminId) })
     .setProtectedHeader({ alg: "HS256" })
@@ -145,10 +155,7 @@ export async function signRefreshToken(adminId: string): Promise<string> {
  * Verifies an HS256 admin refresh token using `jose` and returns `{ id }`.
  */
 export async function verifyRefreshToken(token: string): Promise<TokenPayload> {
-  const secret = process.env.JWT_REFRESH_SECRET;
-  if (!secret) {
-    throw new Error("Configuration Error: process.env.JWT_REFRESH_SECRET is missing.");
-  }
+  const secret = await getSecret("JWT_REFRESH_SECRET");
 
   const { payload } = await jwtVerify(token, textEncoder.encode(secret), {
     algorithms: ["HS256"],
