@@ -189,3 +189,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Placement: Put it immediately after the three sections rendered by `sections/home/FeaturedCollections.jsx` (Certified Diamonds, Rare Gemstones, Gold Artistry) and immediately before `sections/home/Testimonials.jsx` (Patron Experiences).
 - Intended homepage sequence: Hero → The Legacy → Authenticity & Certification → Selected Masterpieces → Certified Diamonds → Rare Gemstones → Gold Artistry → Instagram Reels → Patron Experiences → Footer.
 - Visitor psychology: move from brand introduction and heritage, through authenticity reassurance and product discovery, into current visual social content, then finish with customer testimonials as final reassurance. Keep the Instagram area curated and focused on selected reels.
+
+## 10. TOP-PRIORITY REMINDER FOR NEXT SESSION (STRICT USER ORDER)
+**FIRST thing in your reply on the next session (before anything else), remind the user about ALL 3 items below:**
+1. **Integrate Cloudflare Auto-Analytics (30-day GraphQL API)** into `/admin` so all routes (`/`, `/collection`, `/about`, `/contact`, `/reviews`) are tracked automatically with proper 30-day visitor/top-pages graphs (fixing Clarity Export API's 3-day window limit).
+2. **Keep Microsoft Clarity active alongside Cloudflare** for heatmaps, scroll depth, most-clicked buttons, and session recordings on the free Clarity web dashboard.
+3. **Verify Cloudflare `Production` Runtime Variables & Secrets + `/admin/login`**: Confirm `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RESEND_API_KEY`, `CLOUDINARY_*`, etc. are saved under **Production** (now protected by `"keep_vars": true` in `wrangler.jsonc`), and test `https://shagunratna.com/admin/login` (plus remind client to change temp password `1234567890` in `/admin/profile` after handover).

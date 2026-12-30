@@ -220,12 +220,12 @@ export default function DashboardView() {
         <div className="bg-white rounded-[20px] p-8 shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-50 flex flex-col h-[300px]">
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-[16px] font-bold text-[#721c24] font-sans">
-              Visitors (Last 10 Days)
+              Visitors (Last 30 Days)
             </h3>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#540411]"></span>
               <span className="text-[12px] text-gray-500 font-medium font-sans">
-                Powered by Clarity
+                {visitors?.source === "cloudflare" ? "Powered by Cloudflare" : "Powered by Clarity"}
               </span>
             </div>
           </div>
@@ -260,7 +260,7 @@ export default function DashboardView() {
                   labelFormatter={formatShortDate}
                   formatter={(value) => [value, "Visitors"]}
                 />
-                <Bar dataKey="visitors" radius={[6, 6, 6, 6]} barSize={32}>
+                <Bar dataKey="visitors" radius={[6, 6, 6, 6]} barSize={visitors?.chart?.length > 14 ? 10 : 32}>
                   {(visitors?.chart || []).map((entry, index, arr) => (
                     <Cell key={`cell-${index}`} fill={index === arr.length - 1 ? "#540411" : "#8b4f56"} />
                   ))}
